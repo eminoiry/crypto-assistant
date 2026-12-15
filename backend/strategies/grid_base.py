@@ -63,6 +63,7 @@ class GridBase:
         self.base_robo = self.quote_robo = Decimal(0)   # carteira do ROBÔ (inclui o que está preso em ordens)
         self.base0 = self.quote0 = Decimal(0)            # ponto de partida, para comparar com "só segurar"
         self.resultado_sg: dict | None = None
+        self.fill_ini = 0                       # só as execuções com id maior que este são desta operação
         self.ordem_avulsa: str | None = None   # recompra limite pedida pelo usuário (fora da grade)
         self._sl_param, self._sg_param = sl, sg
         self.estado = PARADO
@@ -115,6 +116,7 @@ class GridBase:
             self.quote_robo = self.quote_total0 = self.usdt_reservado
             self.hist = {"ciclos": 0, "taxas": {}, "operacoes": 0}
         self.base0, self.quote0 = self.base_robo, self.quote_robo   # ponto de partida DESTA operação
+        self.fill_ini = self.con.execute("SELECT COALESCE(MAX(id), 0) FROM fills").fetchone()[0] if self.con else 0
         self.ciclos, self.taxas, self.resultado_sg, self.alerta_alta = 0, {}, None, False
         self._novo_inicio()
         self.niveis = {k: Nivel() for k in range(-self.passos, self.passos + 1)}
@@ -587,7 +589,7 @@ class GridBase:
                  "qtd_total": self.qtd_total, "ciclos": self.ciclos, "ordem_avulsa": self.ordem_avulsa, "pausado": self.pausado, "hist": self.hist, "alerta_alta": self.alerta_alta, "ultima_vela_ms": self.ultima_vela_ms,
                  "base_total0": self.base_total0, "quote_total0": self.quote_total0,
                  "usdt_reservado": self.usdt_reservado, "compra_fixa_usdt": self.compra_fixa_usdt, "base_robo": self.base_robo,
-                 "resultado_sg": self.resultado_sg, "quote_robo": self.quote_robo, "base0": self.base0, "quote0": self.quote0, "taxas": self.taxas,
+                 "resultado_sg": self.resultado_sg, "fill_ini": self.fill_ini, "quote_robo": self.quote_robo, "base0": self.base0, "quote0": self.quote0, "taxas": self.taxas,
                  "niveis": {k: n.para_dict() for k, n in self.niveis.items()}, **self._extra()}
         with self.con:
             if hasattr(self.ex, "salvar"):
@@ -614,6 +616,7 @@ class GridBase:
         g.ultima_vela_ms, g.pausado = d.get("ultima_vela_ms", 0), d.get("pausado", False)
         g._restaurar_extra(d)
         g.resultado_sg = _ler_resultado_sg(d.get("resultado_sg"))
+        g.fill_ini = d.get("fill_ini", 0)
         g.hist = {"ciclos": d["hist"]["ciclos"], "operacoes": d["hist"]["operacoes"],
                   "taxas": {k: Decimal(v) for k, v in d["hist"]["taxas"].items()}}
         g.base_total0, g.quote_total0 = Decimal(d["base_total0"]), Decimal(d["quote_total0"])

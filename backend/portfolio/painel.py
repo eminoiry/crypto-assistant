@@ -72,11 +72,10 @@ def _ref(usdt: Decimal, brl: Decimal | None) -> dict:
 def lucro_da_grade(con, g, preco: Decimal) -> Decimal:
     """Lucro já realizado pelos ciclos fechados da operação atual, em MOEDA ao preço atual (casamento FIFO).
     A moeda do início conta como comprada ao preço inicial; taxa na moeda encarece a compra, taxa em USDT reduz a venda."""
-    ini = con.execute("SELECT MAX(tempo_ms) FROM events WHERE tipo='operacao_iniciada'").fetchone()[0] or 0
     lotes = [[g.base0, g.p0]] if g.base0 > 0 else []          # [quantidade, custo unitário em USDT]
     realizado = Decimal(0)
     for f in con.execute("SELECT f.preco, f.quantidade, f.taxa, f.moeda_taxa, o.lado FROM fills f JOIN orders o ON o.id = f.order_id "
-                         "WHERE f.executado_em >= ? ORDER BY f.id", (ini,)):
+                         "WHERE f.id > ? ORDER BY f.id", (g.fill_ini,)):
         p, q, t = Decimal(f["preco"]), Decimal(f["quantidade"]), Decimal(f["taxa"])
         if f["lado"] == "BUY":
             recebido = q - (t if f["moeda_taxa"] == g.r.moeda_base else 0)
@@ -141,6 +140,8 @@ def _montar(con, cotacao, agora_ms, regras) -> dict:
             # ganho da operação atual = lucro já realizado nos ciclos fechados + o que ainda está em aberto (soma exata)
             "lucro_grade": (lg := lucro_da_grade(con, g, preco)),
             "pnl_flutuante": r["operacao_atual"]["lucro_em_moeda"] - lg,
+            # o que vem de operações anteriores (já encerradas): lucro_grade + pnl_flutuante + anteriores = ganho total
+            "ganho_anteriores": r["total"]["lucro_em_moeda"] - r["operacao_atual"]["lucro_em_moeda"],
             "pior_queda_pct": (Decimal(json.loads(q[0])[1]) * 100) if (q := con.execute(
                 "SELECT valor FROM settings WHERE chave='queda'").fetchone()) else None,
             "ciclos": {"operacao_atual": r["operacao_atual"]["ciclos"], "total": r["total"]["ciclos"]},

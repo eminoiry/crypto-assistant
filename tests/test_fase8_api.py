@@ -141,6 +141,15 @@ def test_lucro_da_grade_mais_flutuante_fecha_com_o_ganho_da_operacao(api):
     op = c.get("/estado").json()["carteira"]["operacao"]
     assert op["ciclos"]["operacao_atual"] >= 1 and D(op["lucro_grade"]) > 0
     assert D(op["lucro_grade"]) + D(op["pnl_flutuante"]) == D(op["ganho_em_moeda"]["operacao_atual"])
+    assert D(op["ganho_anteriores"]) == 0 and "ganho_anteriores" in op
+    # reinicia a grade: o que vem de antes aparece à parte, e as três partes fecham com o número do cartão (o TOTAL)
+    robo.grid.tick(D("40000")); robo.grid.salvar()                       # Stop-Loss: a operação para
+    c.post("/comandos", json={"tipo": "decidir", "dados": {"opcao": "reiniciar"}, "operacao": int(op["operacao_id"])})
+    robo = motor(con)
+    robo.grid.tick(D("40000")); robo.grid.salvar()
+    op = c.get("/estado").json()["carteira"]["operacao"]
+    assert int(op["operacao_id"]) == 1 and D(op["ganho_anteriores"]) != 0
+    assert D(op["lucro_grade"]) + D(op["pnl_flutuante"]) + D(op["ganho_anteriores"]) == D(op["ganho_em_moeda"]["total"])
 
 
 def test_resposta_de_proposta_sg_conta_como_sucesso_para_a_tela(api):

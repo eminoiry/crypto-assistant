@@ -26,6 +26,7 @@ export function Resumo({ e, avancado }) {
       <dl className="lucro-partes" aria-label="De onde vem o lucro">
         <div><dt>Lucro da grade</dt><dd className={sinalDe(op.lucro_grade)}>{comSinal(op.lucro_grade, 6)} {moeda}</dd></div>
         <div><dt>PnL flutuante</dt><dd className={sinalDe(op.pnl_flutuante)}>{comSinal(op.pnl_flutuante, 6)} {moeda}</dd></div>
+        {Number(op.ganho_anteriores) !== 0 && <div><dt>Operações anteriores</dt><dd className={sinalDe(op.ganho_anteriores)}>{comSinal(op.ganho_anteriores, 6)} {moeda}</dd></div>}
       </dl>
       <dl className="chave-valor">
         <dt>Disponível</dt><dd>{numero(m?.livre ?? 0, 6)} {moeda}</dd>
