@@ -30,7 +30,7 @@ export default function App() {
     setOcupado(true)
     const r = await enviarComando(tipo, { dados, operacao, evento_id })
     setOcupado(false)
-    setToast(r.ok ? ok : r.resultado)
+    setToast(r.ok ? ok : String(r.resultado).replace(/^rejeitado: /, '').replace(/^./, (c) => c.toUpperCase()))
     atualizar(); atualizarAvisos()
     return r
   }

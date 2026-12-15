@@ -147,7 +147,7 @@ export function Decisao({ e, executar, confirmar }) {
     <section className={`cartao decisao ${ganhou ? 'ganho-borda' : 'perda-borda'}`} aria-labelledby="h-dec">
       <h2 id="h-dec">{ganhou ? 'Meta de ganho atingida' : 'Stop-Loss acionado'}</h2>
       <p className="suave">{ganhou ? 'O robô parou para proteger o seu ganho. O que você quer fazer agora?' : 'O preço caiu até o limite de proteção. O robô parou. O que você quer fazer agora?'}</p>
-      {vm?.conversao_bloqueada && (
+      {vm?.motivo && (
         <div className="aviso-faixa"><b>A conversão do lucro foi bloqueada</b> porque a operação ou o total está no negativo.
           {vm.viavel && <div className="linha-btn" style={{ marginTop: '0.6rem' }}>
             <button className="btn" onClick={() => confirmar({ titulo: 'Vender mesmo assim?', texto: `Vende ${numero(vm.qtd, 6)} ${e.carteira.moeda_principal} a mercado. Isso não pode ser desfeito.`, rotulo: 'Vender mesmo assim', perigo: true, acao: () => executar('vender_mesmo_assim', {}, d.operacao_id, null, 'Venda feita.') })}>Vender mesmo assim</button>

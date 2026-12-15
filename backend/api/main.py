@@ -74,7 +74,7 @@ def ver_comando(cid: int, con=Depends(banco)):
     if not l:
         raise HTTPException(404, "comando não existe")
     return {"id": cid, "tipo": l["tipo"], "aplicado": l["aplicado_ms"] is not None, "resultado": l["resultado"],
-            "ok": l["resultado"] == "ok"}
+            "ok": l["resultado"] in ("ok", "aprovada", "recusada")}   # proposta de SG responde com o próprio resultado
 
 
 class Iniciar(BaseModel):

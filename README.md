@@ -1,7 +1,7 @@
 # Assistente de Investimentos e Grid Trading (Binance)
 
 Objetivo: crescer o capital **na própria moeda** (mais BTC, não mais dólar). Começa **sempre simulado**.
-Plano completo: `PLANO_PILOTO_ASSISTENTE_TRADING.md`. Status: **Fase 8 de 12 em andamento (interface); Fases 1 a 7 aprovadas**. Taxa: descontada da moeda recebida (gatilho A, decidido).
+Plano completo: `PLANO_PILOTO_ASSISTENTE_TRADING.md`. Status: **Fase 8 de 12 pronta para aprovação (interface); Fases 1 a 7 aprovadas**. Taxa: descontada da moeda recebida (gatilho A, decidido).
 
 ## Instalar
 ```bash
@@ -12,9 +12,11 @@ cp .env.example .env
 
 ## Rodar e testar
 ```bash
-uvicorn backend.api.main:app --reload   # http://localhost:8000/health
+cd frontend && npm install && npx vite build && cd ..   # monta a interface (uma vez, e a cada mudança nela)
+python scripts/rodar_robo.py                            # robô + API + interface em http://127.0.0.1:8000
 pytest
 ```
+Só a API, sem o robô: `uvicorn backend.api.main:app --reload`. Desenvolvendo a interface: `cd frontend && npm run dev`.
 
 ## Design
 Regras da interface em `DESIGN.md`.
@@ -44,7 +46,6 @@ Regras da interface em `DESIGN.md`.
 ### Fica para depois (de propósito)
 - Fase 5: entregar os eventos (`events`) como avisos no app e no Telegram; aprovação do SG (Agressiva).
 - Fase 6: SPQVJ (o aviso de alta forte já o cita).
-- Fase 8: cartão de decisão na tela, campo de USDT reservado (sugerido e editável), acompanhar/cancelar a recompra limite.
 - Fase 11: conciliar ordens com a Binance real ao reiniciar; taxa lida da conta.
 
 ### Limites conhecidos
@@ -96,13 +97,13 @@ Com o botão ligado, ao tocar o SG só vende se o lucro da **operação** e o **
 | Saldo de BNB baixo | | N/A (taxa descontada da moeda) |
 | Reposicionamento SPQVJ / troca de modo | | Fase 6 |
 | Resumo diário do cenário | | Fase 9 |
-| Cartão de decisão, "Vender mesmo assim" na tela | `decidir`, `vender_mesmo_assim` (comandos) | backend pronto; tela na Fase 8 |
+| Cartão de decisão, "Vender mesmo assim" na tela | `decidir`, `vender_mesmo_assim` (comandos) | pronto (tela na Fase 8) |
 
 **Telegram fora do ar não perde avisos:** queda de rede não gasta tentativa (espera com backoff até 5 min e reenvia); respeita o limite 429; só desiste de um aviso após 24 h ou 5 erros HTTP; avisos que saem atrasados mostram a hora em que aconteceram.
 
 **Comandos que usam o preço** (`decidir`, `vender_mesmo_assim`, `aprovar_sg`) exigem informar a operação e são recusados (com aviso) se os dados de mercado estiverem velhos.
 
-**Ainda não existe tela:** aprovações e escolhas do cartão de decisão só são possíveis pela API (`POST /comandos`) até a Fase 8.
+**Interface (Fase 8):** aprovações, cartão de decisão e "Vender mesmo assim" funcionam na tela.
 
 ## Fase 6: estratégia SPQVJ ("Só Paro Quando Ver Jesus")
 Para alta constante. `backend/strategies/spqvj.py`:

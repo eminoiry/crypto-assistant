@@ -494,3 +494,14 @@ def test_telegram_em_espera_nao_segura_o_banco_trancado(tmp_path):
     asyncio.run(tg.enviar_pendentes(con))           # 2ª: ainda esperando (é a que deixava a gravação aberta)
     outra = database.conectar(caminho); outra.execute("PRAGMA busy_timeout=200")
     outra.execute("INSERT INTO settings VALUES ('x','1')"); outra.commit()   # falhava com 'database is locked'
+
+
+def test_resultado_do_stop_gain_sobrevive_a_recarregar_do_banco():
+    """A tela lê do banco: sem isto o cartão 'Vender mesmo assim' nunca aparece."""
+    con = banco()
+    ex, g = _ate_o_sg_com_total_negativo(con)
+    g.salvar()
+    g2 = Conservador.restaurar(ex, con, "BTCUSDT")
+    assert g2.resultado_sg["conversao_bloqueada"]["lucro_total"] < 0
+    o = g2.opcao_vender_mesmo_assim()
+    assert o["viavel"] is True and o["qtd"] == g.opcao_vender_mesmo_assim()["qtd"]
