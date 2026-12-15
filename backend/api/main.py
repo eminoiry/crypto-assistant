@@ -1,12 +1,20 @@
 """API interna (FastAPI), fina de propósito: LÊ avisos e INSERE comandos. Quem altera o robô é só o motor.
 Escuta só em 127.0.0.1 (uvicorn --host 127.0.0.1). Autenticação entra na Fase 12."""
-from fastapi import Depends, FastAPI, HTTPException
-from pydantic import BaseModel
+import json
+from decimal import Decimal
+from pathlib import Path
+from typing import Literal
+
+from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, field_validator
 
 from backend.config import carregar
 from backend.db import database
 from backend.engine import comandos
 from backend.notifications import central
+from backend.api import leitura
+from backend.engine.robo import TAXA_PAPER, ESPACO_MAX, carteira_paper
 from backend.portfolio import painel
 
 app = FastAPI(title="Assistente de Trading")
@@ -52,10 +60,67 @@ class Comando(BaseModel):
 
 @app.post("/comandos")
 def comando(c: Comando, con=Depends(banco)):
+    if c.tipo == "iniciar":
+        raise HTTPException(422, "use /operacao/iniciar")
     try:
         return {"id": comandos.inserir(con, c.tipo, "app", c.dados, c.evento_id, c.operacao)}
     except ValueError as e:
         raise HTTPException(422, str(e))
+
+
+@app.get("/comandos/{cid}")
+def ver_comando(cid: int, con=Depends(banco)):
+    l = con.execute("SELECT tipo, aplicado_ms, resultado FROM comandos WHERE id=?", (cid,)).fetchone()
+    if not l:
+        raise HTTPException(404, "comando não existe")
+    return {"id": cid, "tipo": l["tipo"], "aplicado": l["aplicado_ms"] is not None, "resultado": l["resultado"],
+            "ok": l["resultado"] == "ok"}
+
+
+class Iniciar(BaseModel):
+    """Pedido de nova operação. Erros voltam em 422 com o nome do campo (a tela mostra junto do campo)."""
+    estrategia: Literal["conservador", "agressivo", "spqvj"]
+    espaco: Decimal = Field(gt=0, le=ESPACO_MAX)
+    qtd: Decimal = Field(gt=0)
+    usdt_reservado: Decimal = Field(gt=0)
+    simbolo: Literal["BTCUSDT"] = "BTCUSDT"
+
+    @field_validator("espaco")
+    @classmethod
+    def cobre_taxas(cls, v):
+        if v <= 2 * TAXA_PAPER:
+            raise ValueError(f"o espaçamento precisa ser maior que as taxas de ida e volta ({2 * TAXA_PAPER * 100}%)")
+        return v
+
+
+@app.post("/operacao/iniciar")
+def iniciar(p: Iniciar, con=Depends(banco)):
+    return {"id": comandos.inserir(con, "iniciar", "app", json.loads(p.model_dump_json()))}
+
+
+@app.get("/estado")
+def estado(con=Depends(banco)):
+    return leitura.estado(con, painel.montar(con, _cotacao))
+
+
+@app.get("/sugestao")
+def sugestao(qtd: Decimal = Query(gt=0), con=Depends(banco)):
+    v = leitura.sugestao_usdt(con, qtd)
+    return {"usdt_reservado": None if v is None else str(v)}
+
+
+class CarteiraPaper(BaseModel):
+    BTC: Decimal = Field(ge=0)
+    USDT: Decimal = Field(ge=0)
+
+
+@app.put("/config/carteira-paper")
+def gravar_carteira(c: CarteiraPaper, con=Depends(banco)):
+    if con.execute("SELECT 1 FROM bot_state WHERE id=1").fetchone():
+        raise HTTPException(409, "a carteira simulada só pode mudar antes da primeira operação")
+    con.execute("INSERT OR REPLACE INTO settings VALUES ('paper_carteira', ?)", (json.dumps({"BTC": str(c.BTC), "USDT": str(c.USDT)}),))
+    con.commit()
+    return carteira_paper(con)
 
 
 class Niveis(BaseModel):
@@ -74,3 +139,9 @@ def gravar_niveis(n: Niveis, con=Depends(banco)):
     except ValueError as e:
         raise HTTPException(422, str(e))
     return {"niveis": n.niveis}
+
+
+# A tela compilada (frontend/dist) sai do mesmo endereço da API: sem CORS, sem outro site falando com o robô.
+_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+if _dist.is_dir():
+    app.mount("/", StaticFiles(directory=_dist, html=True), name="tela")

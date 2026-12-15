@@ -1,0 +1,105 @@
+"""Fase 8 (backend): rotas que a tela usa."""
+from decimal import Decimal as D
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend import config
+from backend.api import main
+from backend.db import database
+from backend.engine import comandos
+from backend.engine.robo import Robo
+from backend.market import candles
+from backend.market.candles import Vela
+from backend.portfolio import painel
+from backend.strategies import grid_base as gb
+
+PEDIDO = {"estrategia": "conservador", "espaco": "0.01", "qtd": "0.3", "usdt_reservado": "15000"}
+
+
+class SemRede:
+    def get(self, *a, **k):
+        raise ConnectionError
+
+
+@pytest.fixture
+def api(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "load_dotenv", lambda *a, **k: None)
+    caminho = str(tmp_path / "a.db")
+    monkeypatch.setenv("DB_PATH", caminho)
+    monkeypatch.setattr(main, "_cotacao", painel.Cotacao(SemRede()))
+    con = database.conectar(caminho); database.iniciar(con)
+    candles.salvar(con, [Vela("BTCUSDT", "1m", 1_700_000_000_000, D(50000), D(50000), D(50000), D(50000), D(1), True)])
+    return TestClient(main.app), con
+
+
+def motor(con):
+    """O que o motor faz num ciclo: lê o banco, aplica comandos."""
+    robo = Robo.carregar(con)
+    comandos.consumir(robo)
+    return robo
+
+
+def test_iniciar_valida_na_entrada_com_nome_do_campo():
+    c = TestClient(main.app)
+    for ruim, campo in (({"espaco": "0.5"}, "espaco"), ({"espaco": "0.001"}, "espaco"), ({"qtd": "0"}, "qtd"),
+                        ({"estrategia": "x"}, "estrategia"), ({"usdt_reservado": "-5"}, "usdt_reservado"),
+                        ({"simbolo": "ETHUSDT"}, "simbolo")):
+        r = c.post("/operacao/iniciar", json={**PEDIDO, **ruim})
+        assert r.status_code == 422 and campo in [x for e in r.json()["detail"] for x in e["loc"]], (ruim, r.json())
+    assert c.post("/comandos", json={"tipo": "iniciar", "dados": PEDIDO}).status_code == 422
+
+
+def test_fluxo_iniciar_pelo_app_motor_aplica_e_tela_acompanha(api):
+    c, con = api
+    cid = c.post("/operacao/iniciar", json=PEDIDO).json()["id"]
+    assert c.get(f"/comandos/{cid}").json() == {"id": cid, "tipo": "iniciar", "aplicado": False, "resultado": None, "ok": False}
+    motor(con)
+    assert c.get(f"/comandos/{cid}").json()["ok"] is True
+    e = c.get("/estado").json()
+    assert e["grade"]["estado"] == "OPERANDO" and len(e["grade"]["niveis"]) == 6 and e["grade"]["p0"] == "50000"
+    assert e["carteira"]["operacao"]["estrategia"] == "conservador" and e["mercado"]["preco"] == "50000"
+    assert isinstance(e["grade"]["niveis"][0]["preco"], str) and e["decisao"] is None
+    assert {x["id"] for x in e["estrategias"]} == {"conservador", "agressivo", "spqvj"}
+
+
+def test_comando_montado_com_o_campo_da_api_e_aplicado_nao_rejeitado_como_antigo(api):
+    """Armadilha: `operacoes` (contagem) = operacao_id + 1. A tela precisa usar `operacao_id`."""
+    c, con = api
+    c.post("/operacao/iniciar", json=PEDIDO); robo = motor(con)
+    robo.grid.tick(D("40000")); robo.grid.salvar()                                   # toca o Stop-Loss
+    e = c.get("/estado").json()
+    assert e["grade"]["estado"] == gb.PAUSADO_SL and e["decisao"]["origem"] == gb.PAUSADO_SL
+    assert {o["id"] for o in e["decisao"]["opcoes"]} >= {"manter", "vender", "recomprar_mercado", "reiniciar"}
+    op = e["carteira"]["operacao"]["operacao_id"]
+    assert e["carteira"]["operacao"]["operacoes"] == str(int(op) + 1) or e["carteira"]["operacao"]["operacoes"] == int(op) + 1
+    cid = c.post("/comandos", json={"tipo": "decidir", "dados": {"opcao": "manter"}, "operacao": int(op)}).json()["id"]
+    motor(con)
+    assert c.get(f"/comandos/{cid}").json()["resultado"] == "ok"
+    errado = c.post("/comandos", json={"tipo": "decidir", "dados": {"opcao": "manter"}, "operacao": int(op) + 1}).json()["id"]
+    motor(con)
+    assert "operação antiga" in c.get(f"/comandos/{errado}").json()["resultado"]
+
+
+def test_sugestao_de_usdt_e_carteira_simulada(api):
+    c, con = api
+    assert c.get("/sugestao", params={"qtd": "0.3"}).json() == {"usdt_reservado": "15000"}
+    assert c.get("/sugestao", params={"qtd": "0"}).status_code == 422
+    assert c.put("/config/carteira-paper", json={"BTC": "1", "USDT": "30000"}).json() == {"BTC": "1", "USDT": "30000"}
+    c.post("/operacao/iniciar", json={**PEDIDO, "qtd": "0.6", "usdt_reservado": "30000"}); motor(con)
+    assert c.get("/estado").json()["grade"]["estado"] == "OPERANDO"
+    assert c.put("/config/carteira-paper", json={"BTC": "2", "USDT": "1"}).status_code == 409   # depois de operar, não muda
+
+
+def test_converter_lucro_e_estado_da_config(api):
+    c, con = api
+    assert c.get("/estado").json()["config"]["converter_lucro"] is False
+    c.post("/comandos", json={"tipo": "converter_lucro", "dados": {"ligado": True}}); motor(con)
+    assert c.get("/estado").json()["config"]["converter_lucro"] is True
+
+
+def test_sem_cors_aberto_e_comando_inexistente_404(api):
+    c, con = api
+    r = c.post("/comandos", json={"tipo": "pausar", "operacao": 0}, headers={"Origin": "https://site-qualquer.com"})
+    assert "access-control-allow-origin" not in r.headers
+    assert c.get("/comandos/99999").status_code == 404

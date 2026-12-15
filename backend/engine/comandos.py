@@ -6,9 +6,11 @@ from decimal import Decimal
 
 from backend.exchange.base import ErroOrdem
 
-EXIGEM_OPERACAO = {"decidir", "vender_mesmo_assim", "aprovar_sg", "recusar_sg"}
+EXIGEM_OPERACAO = {"decidir", "vender_mesmo_assim", "aprovar_sg", "recusar_sg", "parar_tudo", "cancelar_recompra"}
 EXIGEM_DADOS_FRESCOS = {"decidir", "vender_mesmo_assim", "aprovar_sg"}   # usam o preço atual
-TIPOS = {"pausar", "retomar", "aprovar_sg", "recusar_sg", "decidir", "vender_mesmo_assim"}
+TIPOS = {"pausar", "retomar", "aprovar_sg", "recusar_sg", "decidir", "vender_mesmo_assim",
+         "iniciar", "parar_tudo", "converter_lucro", "cancelar_recompra"}
+DO_ROBO = {"iniciar", "parar_tudo", "converter_lucro"}   # valem mesmo sem grade em andamento
 
 
 def inserir(con, tipo: str, origem: str, dados: dict | None = None, evento_id: int | None = None, operacao: int | None = None) -> int:
@@ -23,19 +25,53 @@ def inserir(con, tipo: str, origem: str, dados: dict | None = None, evento_id: i
     return cur.lastrowid
 
 
-def consumir(grid, preco: Decimal) -> int:
-    """Aplica os comandos pendentes. Marca 'aplicado' na MESMA transação que salva o estado. Devolve quantos."""
-    con = grid.con
+def consumir(alvo, preco: Decimal | None = None) -> int:
+    """Aplica os comandos pendentes. `alvo` é um Robô (pode estar sem grade) ou uma grade.
+    Marca 'aplicado' na MESMA transação que salva o estado. Devolve quantos."""
+    from backend.engine.robo import Robo
+    robo = alvo if isinstance(alvo, Robo) else Robo(alvo.con, grid=alvo)
+    con = robo.con
     pend = con.execute("SELECT * FROM comandos WHERE aplicado_ms IS NULL ORDER BY id").fetchall()
     if not pend:
         return 0
     resultados = []
     for c in pend:
-        resultados.append((c["id"], _aplicar(grid, c, preco)))
+        resultados.append((c["id"], _aplicar_robo(robo, c, preco)))
     agora = int(time.time() * 1000)
-    grid.salvar(depois=lambda cn: cn.executemany("UPDATE comandos SET aplicado_ms=?, resultado=? WHERE id=?",
-                                                  [(agora, r, i) for i, r in resultados]))
+    marcar = lambda cn: cn.executemany("UPDATE comandos SET aplicado_ms=?, resultado=? WHERE id=?",
+                                       [(agora, r, i) for i, r in resultados])
+    if robo.grid:
+        robo.grid.salvar(depois=marcar)
+    else:
+        with con:
+            marcar(con)
     return len(pend)
+
+
+def _aplicar_robo(robo, c, preco) -> str:
+    t, dados = c["tipo"], json.loads(c["dados"] or "{}")
+    try:
+        if t == "iniciar":
+            return robo.iniciar(dados)
+        if t == "converter_lucro":
+            return robo.converter_lucro(bool(dados.get("ligado")))
+        if not robo.grid:
+            return "rejeitado: nenhuma operação em andamento"
+        if c["operacao"] is not None and c["operacao"] != robo.grid.operacao_id:
+            robo.grid._evento("informativo", "comando_rejeitado", f"'{t}' era de uma operação antiga e foi ignorado.")
+            return "rejeitado: operação antiga"
+        if t == "parar_tudo":
+            return robo.parar_tudo()
+        if t == "cancelar_recompra":
+            robo.grid.cancelar_recompra()
+            return "ok"
+        return _aplicar(robo.grid, c, preco if preco is not None else robo.preco_atual())
+    except ErroOrdem as e:
+        robo.evento("importante", "comando_falhou", f"'{t}' não pôde ser feito: {e}")
+        return f"falhou: {e}"
+    except Exception as e:   # noqa: BLE001 - bug nosso: marca como feito (não repete) e avisa
+        robo.evento("critico", "erro_interno", f"Erro interno ao aplicar '{t}' ({type(e).__name__}).")
+        return f"falhou: {type(e).__name__}"
 
 
 def _aplicar(grid, c, preco: Decimal) -> str:
