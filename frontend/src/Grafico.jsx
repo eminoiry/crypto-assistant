@@ -14,6 +14,7 @@ export default function Grafico({ avancado, grade, intervalo, aoMudarIntervalo }
   const [i, setI] = useState(null) // vela sob o ponteiro
   const caixa = useRef(null)
   const [larg, setLarg] = useState(640)
+  const [altura, setAltura] = useState(340)
 
   useEffect(() => {
     let vivo = true
@@ -29,12 +30,13 @@ export default function Grafico({ avancado, grade, intervalo, aoMudarIntervalo }
   useEffect(() => {
     const el = caixa.current
     if (!el) return
-    const ro = new ResizeObserver(([e]) => setLarg(Math.max(280, Math.floor(e.contentRect.width))))
+    const ro = new ResizeObserver(([e]) => { setLarg(Math.max(280, Math.floor(e.contentRect.width))); setAltura(Math.floor(e.contentRect.height)) })
     ro.observe(el)
     return () => ro.disconnect()
   }, [dados === null])
 
-  const alt = larg < 520 ? 260 : larg > 800 ? 470 : 340
+  // No computador o card estica até a altura da coluna ao lado; no celular a altura é fixa.
+  const alt = Math.min(760, Math.max(larg < 520 ? 260 : 340, altura))
   const MD = 64 // margem direita para os preços
   const g = useMemo(() => {
     if (!dados) return null
@@ -94,7 +96,7 @@ export default function Grafico({ avancado, grade, intervalo, aoMudarIntervalo }
         ) : <span className="rotulo">Últimas 24 horas</span>}
       </div>
 
-      <div className="grafico-area" ref={caixa} style={{ height: alt }}>
+      <div className="grafico-area" ref={caixa} style={{ minHeight: larg < 520 ? 260 : 340 }}>
         {erro && !dados && <p className="vazio" role="status">Gráfico indisponível agora. O robô continua funcionando.</p>}
         {!dados && !erro && <div className="carregando" style={{ height: '100%' }} aria-label="Carregando gráfico" />}
         {g && (

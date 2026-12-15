@@ -63,13 +63,16 @@ code { background: var(--campo); border-radius: 6px; padding: 0.05rem 0.35rem; f
   background: var(--barra); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); }
 .miolo { width: 100%; max-width: 72rem; margin: 0 auto; padding: 0.5rem 1.5rem 8rem; display: grid; gap: 1rem; align-content: start; animation: entra var(--dur-curta) var(--mola); }
 .inicio { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-.inicio-grafico { padding: 1rem 1.25rem 1.25rem; }
-.inicio-principal, .inicio-lateral, .inicio-baixo { display: grid; gap: 1rem; align-content: start; min-width: 0; }
-.inicio-baixo { grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); align-items: start; }
+.inicio-grafico { padding: 1rem 1.25rem 1.25rem; grid-template-rows: minmax(0, 1fr); }
+.inicio-principal, .inicio-lateral { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.inicio-principal > *, .inicio-lateral > * { min-width: 0; }
+.estica { flex: 1 1 auto; display: flex; flex-direction: column; }
+.estica > .cartao { flex: 1 1 auto; align-content: space-between; }
+.o1 { order: 1; } .o2 { order: 2; } .o3 { order: 3; } .o4 { order: 4; } .o5 { order: 5; } .o6 { order: 6; } .o7 { order: 7; } .o8 { order: 8; }
+@media (max-width: 79.99rem) { .inicio-principal, .inicio-lateral { display: contents; } .inicio-principal > *, .inicio-lateral > * { flex: none; } }
 .chave-valor { align-content: start; }
-@media (min-width: 64rem) {
-  .inicio { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); align-items: start; }
-  .inicio-baixo { grid-column: 1 / -1; }
+@media (min-width: 80rem) {
+  .inicio { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); align-items: stretch; }
 }
 .pagina-larga { display: grid; gap: 1rem; width: 100%; }
 .rolagem { overflow-x: auto; }
@@ -88,7 +91,7 @@ code { background: var(--campo); border-radius: 6px; padding: 0.05rem 0.35rem; f
 
 /* Resultado */
 .resumo { align-content: start; }
-.grande { font-size: clamp(2.25rem, 6vw, 3.25rem); line-height: 1.05; letter-spacing: -0.03em; font-weight: 700; overflow-wrap: anywhere; }
+.grande { font-size: clamp(2.25rem, 4.2vw, 3.25rem); line-height: 1.05; letter-spacing: -0.03em; font-weight: 700; overflow-wrap: anywhere; }
 .grande-medio { font-size: var(--t3); font-weight: 700; letter-spacing: -0.02em; }
 .un { font-size: 0.45em; font-weight: 600; letter-spacing: -0.01em; margin-left: 0.25em; color: var(--suave); }
 .grande-medio .un { font-size: var(--t0); }
@@ -132,13 +135,13 @@ code { background: var(--campo); border-radius: 6px; padding: 0.05rem 0.35rem; f
 .ficha[aria-pressed='true'] { border-color: var(--acento); color: var(--acento); background: var(--campo); }
 
 /* Gráfico */
-.grafico { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; min-width: 0; }
+.grafico { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0.75rem; min-width: 0; height: 100%; }
 .grafico-topo { display: flex; justify-content: space-between; align-items: flex-end; gap: 0.75rem 1rem; flex-wrap: wrap; }
 .preco { font-size: var(--t3); font-weight: 700; letter-spacing: -0.02em; }
 .preco .un { font-size: var(--t0); }
 .controles-grafico { display: grid; gap: 0.5rem; justify-items: end; min-width: 0; max-width: 100%; }
-.grafico-area { position: relative; width: 100%; }
-.velas { overflow: visible; touch-action: pan-y; }
+.grafico-area { position: relative; width: 100%; min-height: 0; }
+.velas { position: absolute; left: 0; top: 0; overflow: visible; touch-action: pan-y; }
 .velas text { font-size: 11px; fill: var(--suave); font-variant-numeric: tabular-nums; }
 .grade-h line { stroke: var(--linha); stroke-width: 1; }
 .vela line { stroke-width: 1; } .vela.alta line { stroke: var(--ganho); } .vela.baixa line { stroke: var(--perda); }
@@ -274,3 +277,5 @@ dialog[open]::backdrop { animation: aparece var(--dur-curta) ease-out; }
 button.pilula { border: 0; cursor: pointer; transition: background var(--dur-micro) ease-out; min-height: 44px; }
 button.pilula:hover { background: var(--linha); }
 .janela { position: absolute; right: 0; top: calc(100% + 0.5rem); width: min(19rem, calc(100dvw - 2rem)); background: var(--card); border-radius: 16px; box-shadow: var(--sombra-folha); padding: 1rem; z-index: 15; animation: entra var(--dur-curta) var(--mola); transform-origin: top right; }
+
+@media (min-width: 64rem) { .metricas.cinco { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
