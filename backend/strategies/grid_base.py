@@ -409,6 +409,7 @@ class GridBase:
 
     def _mercado(self, lado: str, qtd: Decimal) -> None:
         e = self.ex.ordem_a_mercado(self.simbolo, lado, qtd)
+        self._registrar_mercado(e)
         self._mover(e)
         self._evento("informativo", "ordem_a_mercado", f"{lado} {qtd} a mercado")
 
@@ -548,6 +549,15 @@ class GridBase:
                 " VALUES (?,?,?,?,?,?,?,?,?)",
                 (o.id, o.simbolo, o.lado, str(o.preco), str(o.quantidade), o.status, o.estrategia, o.degrau,
                  int(time.time() * 1000)))
+
+    def _registrar_mercado(self, e):
+        """Ordem a mercado também entra no histórico (ordem + execução)."""
+        if self.con is not None:
+            self.con.execute(
+                "INSERT INTO orders (id_externo, simbolo, lado, preco, quantidade, status, estrategia, degrau, criado_em)"
+                " VALUES (?,?,?,?,?,?,?,?,?)",
+                (e.ordem_id, self.simbolo, e.lado, str(e.preco), str(e.quantidade), "FILLED", self.estrategia, None, e.tempo_ms))
+            self._registrar_fill(e)
 
     def _atualizar_ordem(self, ordem_id, status):
         if self.con is not None:

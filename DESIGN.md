@@ -12,7 +12,9 @@ Regras fixas. Cada tela nova é revisada contra elas e testada no navegador (Pla
 
 ## Estrutura da tela (revisada na Fase 8)
 - **Menu lateral** (computador) que vira **barra de abas embaixo** (celular, abaixo de 60rem). Básico: Início, Carteira, Avisos, Ajustes. Avançado destrava Grade e Cenário (entram com uma animação curta). A chave Básico/Avançado fica no pé do menu e vale para o gráfico também.
-- **Início** = gráfico do Bitcoin + resultado. No celular o gráfico vem primeiro. Tudo o que não ajuda a decidir sai do Básico: o Básico mostra o ganho, a moeda na operação e as vendas/compras completas; o resto (variação, maior queda, estratégia, ganho total) é do Avançado.
+- **Início** (computador): gráfico grande à esquerda; à direita o resultado, a proteção (barra entre Stop-Loss e Stop-Gain) e as próximas ordens; embaixo carteira e últimos avisos. No celular tudo empilha, gráfico primeiro. Pesquisa de referência: plataformas de grid bot mostram lucro realizado, ordens abertas com distância, faixa de proteção, histórico de execuções e risco.
+- **Ganho em duas partes que somam o total:** "em moeda" (quantidade a mais de Bitcoin) e "em USDT, contado em moeda" (USDT a mais, ao preço atual).
+- **Avançado soma:** página Histórico (execuções com hora, lado, preço, quantidade, valor e taxa), Risco e exposição, Curva do ganho (uma amostra por minuto), Grade e Cenário, e a janela de estado do robô ao clicar em "Robô ativo".
 - Ação principal (Pausar/Retomar/Iniciar) e "Parar tudo" ficam sempre embaixo, no mesmo lugar, em todas as páginas.
 - Ajustes é uma **página**, não um diálogo. Diálogos só para confirmar ação destrutiva e para iniciar operação.
 - Estado vive no endereço (`#/rota?i=1h`): voltar, recarregar e favoritos funcionam. Tema, modo e intervalo ficam salvos.

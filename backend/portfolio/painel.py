@@ -53,6 +53,18 @@ def atualizar_pior_queda(con, patrimonio: Decimal) -> None:
     con.execute("INSERT OR REPLACE INTO settings VALUES ('queda', ?)", (json.dumps([str(pico), str(pior)]),))
 
 
+AMOSTRA_MS, GUARDA_MS = 60_000, 7 * 24 * 3600 * 1000
+
+
+def registrar_ganho(con, ganho: Decimal, preco: Decimal, agora_ms: int) -> None:
+    """Uma amostra por minuto do ganho sobre só segurar (alimenta a curva da tela). Guarda 7 dias."""
+    ult = con.execute("SELECT MAX(tempo_ms) FROM serie_ganho").fetchone()[0]
+    if ult is not None and agora_ms - ult < AMOSTRA_MS:
+        return
+    con.execute("INSERT OR REPLACE INTO serie_ganho VALUES (?,?,?)", (agora_ms, format(ganho, "f"), format(preco, "f")))
+    con.execute("DELETE FROM serie_ganho WHERE tempo_ms < ?", (agora_ms - GUARDA_MS,))
+
+
 def _ref(usdt: Decimal, brl: Decimal | None) -> dict:
     return {"rotulo": "referência", "usdt": usdt, "brl": usdt * brl if brl else None}
 
@@ -97,6 +109,9 @@ def _montar(con, cotacao, agora_ms, regras) -> dict:
             # OUTRA medida: só quantas unidades da moeda o robô tem a mais/menos (sem contar o USDT). Não é o ganho.
             "variacao_moeda": {"moeda": base, "valor": g.base_robo - g.base_total0},
             "moeda_inicial": g.base_total0, "moeda_do_robo": g.base_robo,
+            # o ganho dividido em duas partes que SOMAM o ganho total: moeda a mais + USDT a mais (em moeda, ao preço atual)
+            "partes": {"moeda": g.base_robo - g.base_total0, "usdt": g.quote_robo - g.quote_total0,
+                       "usdt_em_moeda": (g.quote_robo - g.quote_total0) / preco},
             "pior_queda_pct": (Decimal(json.loads(q[0])[1]) * 100) if (q := con.execute(
                 "SELECT valor FROM settings WHERE chave='queda'").fetchone()) else None,
             "ciclos": {"operacao_atual": r["operacao_atual"]["ciclos"], "total": r["total"]["ciclos"]},

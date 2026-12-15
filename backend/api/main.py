@@ -103,6 +103,16 @@ def estado(con=Depends(banco)):
     return leitura.estado(con, painel.montar(con, _cotacao))
 
 
+@app.get("/historico")
+def historico(lado: Literal["BUY", "SELL"] | None = None, limite: int = Query(default=100, ge=1, le=500), con=Depends(banco)):
+    return leitura.historico(con, lado, limite)
+
+
+@app.get("/curva")
+def curva(con=Depends(banco)):
+    return leitura.curva(con)
+
+
 @app.get("/sugestao")
 def sugestao(qtd: Decimal | None = Query(default=None, gt=0), con=Depends(banco)):
     """Valores padrão seguros para a tela: espaçamento do .env, 60% do BTC livre (sem qtd) e USDT = qtd × preço."""

@@ -42,7 +42,9 @@ async def servir(alvo, feed, tg=None, niveis_padrao="critico,importante", cmd_s=
 
     def monitorar():
         if robo.grid:
-            painel.atualizar_pior_queda(con, robo.grid.patrimonio_em_moeda(robo.grid.ex.preco(robo.simbolo)))
+            p = robo.grid.ex.preco(robo.simbolo)
+            painel.atualizar_pior_queda(con, robo.grid.patrimonio_em_moeda(p))
+            painel.registrar_ganho(con, robo.grid.lucro_total_em_moeda(p), p, int(time.time() * 1000))
         con.execute("INSERT OR REPLACE INTO settings VALUES ('heartbeat', ?)", (str(int(time.time() * 1000)),))
         if not feed.atualizado() and not estado["sem_dados"]:
             estado["sem_dados"], estado["desde"] = True, time.monotonic()

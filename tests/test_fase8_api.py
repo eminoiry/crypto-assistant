@@ -104,3 +104,30 @@ def test_sem_cors_aberto_e_comando_inexistente_404(api):
     r = c.post("/comandos", json={"tipo": "pausar", "operacao": 0}, headers={"Origin": "https://site-qualquer.com"})
     assert "access-control-allow-origin" not in r.headers
     assert c.get("/comandos/99999").status_code == 404
+
+
+def test_inicio_denso_marcos_risco_historico_e_partes_do_ganho(api):
+    c, con = api
+    c.post("/operacao/iniciar", json=PEDIDO); robo = motor(con)
+    robo.grid.tick(D("49000")); robo.grid.salvar()                       # executa a primeira compra da grade
+    e = c.get("/estado").json()
+    g = e["grade"]
+    assert g["barra"]["sl"] < g["barra"]["preco"] < g["barra"]["sg"] and 0 < float(g["barra"]["pos"]) < 1
+    assert float(g["proxima_compra"]["dist_pct"]) < 0 < float(g["proxima_venda"]["dist_pct"])
+    assert e["risco"]["moeda_em_ordens_pct"] is not None and e["robo_detalhe"]["modo"] == "paper"
+    op = e["carteira"]["operacao"]
+    soma = D(op["partes"]["moeda"]) + D(op["partes"]["usdt_em_moeda"])
+    assert abs(soma - D(op["ganho_em_moeda"]["total"])) < D("1e-18")     # as duas partes somam o ganho
+    h = c.get("/historico").json()
+    assert h and h[0]["lado"] in ("BUY", "SELL") and D(h[0]["valor"]) > 0
+    assert c.get("/historico", params={"lado": "SELL"}).json() == [x for x in h if x["lado"] == "SELL"]
+    assert c.get("/historico", params={"lado": "X"}).status_code == 422
+
+
+def test_curva_do_ganho_uma_amostra_por_minuto(api):
+    c, con = api
+    painel.registrar_ganho(con, D("0.001"), D(50000), 1_000_000)
+    painel.registrar_ganho(con, D("0.002"), D(50000), 1_030_000)         # menos de 60 s depois: ignorada
+    painel.registrar_ganho(con, D("0.003"), D(50000), 1_060_000)
+    con.commit()
+    assert [p["ganho"] for p in c.get("/curva").json()] == ["0.001", "0.003"]
