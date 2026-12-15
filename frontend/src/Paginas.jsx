@@ -36,7 +36,10 @@ export function Resumo({ e, avancado }) {
           <dt>Variação da moeda</dt><dd>{comSinal(op.variacao_moeda.valor, 6)} {moeda}</dd>
         </>}
       </dl>
-      {tot && <p className="referencia"><span className="tag-ref">estimativa</span><span>≈ {numero(tot.usdt, 2)} USDT</span>{tot.brl && <span>≈ R$ {numero(tot.brl, 2)}</span>}</p>}
+      {tot && <dl className="chave-valor estimativa">
+        <dt>Estimativa em USDT</dt><dd>≈ {numero(tot.usdt, 2)}</dd>
+        {tot.brl && <><dt>Estimativa em R$</dt><dd>≈ {numero(tot.brl, 2)}</dd></>}
+      </dl>}
     </section>
   )
 }
