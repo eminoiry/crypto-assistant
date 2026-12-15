@@ -264,12 +264,12 @@ export function Risco({ e }) {
   return (
     <section className="cartao" aria-labelledby="h-risco">
       <h2 id="h-risco">Risco e exposição</h2>
-      <dl className="metricas">
+      <dl className="metricas cinco">
         <div><dt>Maior queda</dt><dd>{r.pior_queda_pct == null ? '—' : `${numero(r.pior_queda_pct, 2)}%`}</dd></div>
-        <div><dt>{moeda} preso em ordens</dt><dd>{r.moeda_em_ordens_pct == null ? '—' : `${numero(r.moeda_em_ordens_pct, 0)}%`}</dd></div>
+        <div><dt>{moeda} em ordens</dt><dd>{r.moeda_em_ordens_pct == null ? '—' : `${numero(r.moeda_em_ordens_pct, 0)}%`}</dd></div>
         <div><dt>USDT livre</dt><dd>{numero(r.usdt_livre, 2)}</dd></div>
-        <div><dt>Taxas pagas, em USDT</dt><dd>{numero(r.taxas_usdt, 2)}</dd></div>
-        <div><dt>Ciclos, todas as operações</dt><dd>{r.ciclos?.total ?? '—'}</dd></div>
+        <div><dt>Taxas, em USDT</dt><dd>{numero(r.taxas_usdt, 2)}</dd></div>
+        <div><dt>Ciclos no total</dt><dd>{r.ciclos?.total ?? '—'}</dd></div>
       </dl>
     </section>
   )

@@ -81,19 +81,18 @@ export default function App() {
               {g && g.estado !== 'OPERANDO' && e.decisao && <Decisao e={e} executar={executar} confirmar={confirmar} />}
               <Propostas avisos={avisos} g={g} executar={executar} />
               <div className="inicio">
+                {/* Duas colunas que terminam alinhadas: o gráfico (esquerda) e o aviso (direita) esticam para tampar qualquer sobra. */}
                 <div className="inicio-principal">
-                  <div className="inicio-grafico cartao"><Grafico avancado={avancado} grade={g} intervalo={rota.params.i || '15m'} aoMudarIntervalo={(i) => ir('/inicio', { i })} /></div>
-                  <CarteiraResumo e={e} />
-                  {avancado && op && <Curva moeda={e.carteira.moeda_principal} />}
+                  <div className="o1 estica"><div className="inicio-grafico cartao"><Grafico avancado={avancado} grade={g} intervalo={rota.params.i || '15m'} aoMudarIntervalo={(i) => ir('/inicio', { i })} /></div></div>
+                  {avancado && op && <div className="o8"><Curva moeda={e.carteira.moeda_principal} /></div>}
+                  {avancado && <div className="o7"><Risco e={e} /></div>}
+                  <div className="o6"><AvisosRecentes avisos={avisos} /></div>
                 </div>
                 <div className="inicio-lateral">
-                  {op ? <Resumo e={e} avancado={avancado} /> : <SemOperacao aoIniciar={() => setDlg('iniciar')} />}
-                  <Protecao g={g} />
-                  <ProximasOrdens g={g} />
-                </div>
-                <div className="inicio-baixo">
-                  <AvisosRecentes avisos={avisos} />
-                  {avancado && <Risco e={e} />}
+                  <div className="o2">{op ? <Resumo e={e} avancado={avancado} /> : <SemOperacao aoIniciar={() => setDlg('iniciar')} />}</div>
+                  <div className="o3"><Protecao g={g} /></div>
+                  <div className="o4"><ProximasOrdens g={g} /></div>
+                  <div className="o5 estica"><CarteiraResumo e={e} /></div>
                 </div>
               </div>
             </>
