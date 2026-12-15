@@ -7,8 +7,10 @@ from backend.config import carregar
 from backend.db import database
 from backend.engine import comandos
 from backend.notifications import central
+from backend.portfolio import painel
 
 app = FastAPI(title="Assistente de Trading")
+_cotacao = painel.Cotacao()   # cache compartilhado entre pedidos
 
 
 def banco():
@@ -23,6 +25,11 @@ def banco():
 @app.get("/health")
 def health():
     return {"ok": True, "modo": carregar().trading_mode}
+
+
+@app.get("/carteira")
+def carteira(con=Depends(banco)):
+    return painel.montar(con, _cotacao)
 
 
 @app.get("/notificacoes")

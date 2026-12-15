@@ -5,6 +5,7 @@ import time
 
 from backend.engine import comandos
 from backend.notifications import central
+from backend.portfolio import painel
 
 
 async def _a_cada(segundos, fn, ao_errar, primeiro=0.0):
@@ -39,6 +40,7 @@ async def servir(grid, feed, tg=None, niveis_padrao="critico,importante", cmd_s=
         central.rotear(con, niveis_padrao)
 
     def monitorar():
+        painel.atualizar_pior_queda(con, grid.patrimonio_em_moeda(grid.ex.preco(grid.simbolo)))
         con.execute("INSERT OR REPLACE INTO settings VALUES ('heartbeat', ?)", (str(int(time.time() * 1000)),))
         if not feed.atualizado() and not estado["sem_dados"]:
             estado["sem_dados"], estado["desde"] = True, time.monotonic()
