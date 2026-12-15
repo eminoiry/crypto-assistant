@@ -89,7 +89,8 @@ def _montar(con, cotacao, agora_ms, regras) -> dict:
         taxas_usdt = sum((v * (preco if m == base else 1) for m, v in taxas.items()), Decimal(0))
         painel["operacao"] = {
             "estrategia": g.estrategia, "estado": g.estado, "pausado": g.pausado,
-            "operacoes": r["total"]["operacoes"],
+            "operacao_id": g.operacao_id,          # é ESTE o número que os comandos devem carregar
+            "operacoes": r["total"]["operacoes"],   # contagem para exibir (operacao_id + 1)
             # métrica principal, em MOEDA e já líquida de taxas (patrimônio atual − só segurar o capital inicial)
             "ganho_em_moeda": {"moeda": base, "operacao_atual": r["operacao_atual"]["lucro_em_moeda"],
                                "total": r["total"]["lucro_em_moeda"]},

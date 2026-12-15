@@ -180,6 +180,25 @@ class GridBase:
                 n.ordem = n.lado = None
             n.pend = None
 
+    def herdar(self, anterior: "GridBase") -> None:
+        """Nova operação (talvez de outra estratégia) sobre a mesma carteira: o acumulado continua (iniciar(reinicio=True))."""
+        self.hist = {"ciclos": anterior.hist["ciclos"], "operacoes": anterior.hist["operacoes"], "taxas": dict(anterior.hist["taxas"])}
+        self.base_total0, self.quote_total0 = anterior.base_total0, anterior.quote_total0
+        self.base_robo, self.quote_robo = anterior.base_robo, anterior.quote_robo
+        self.ultima_vela_ms, self.ciclos, self.taxas = anterior.ultima_vela_ms, anterior.ciclos, dict(anterior.taxas)
+        self.base0, self.quote0 = anterior.base0, anterior.quote0
+
+    def cancelar_recompra(self) -> None:
+        """Cancela a recompra limite pedida pelo usuário (fora da grade)."""
+        if not self.ordem_avulsa:
+            raise ErroOrdem("Não há recompra limite aberta.")
+        try:
+            self.ex.cancelar_ordem(self.ordem_avulsa)
+        except ErroOrdem:
+            pass                      # já executou ou foi cancelada
+        self.ordem_avulsa = None
+        self._evento("informativo", "recompra_cancelada", "Recompra limite cancelada a pedido do usuário.")
+
     def parar_tudo(self) -> None:
         """Botão de emergência: cancela tudo e para."""
         self._cancelar_todas()
