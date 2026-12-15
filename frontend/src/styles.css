@@ -281,3 +281,9 @@ button.pilula:hover { background: var(--linha); }
 .janela { position: absolute; right: 0; top: calc(100% + 0.5rem); width: min(19rem, calc(100dvw - 2rem)); background: var(--card); border-radius: 16px; box-shadow: var(--sombra-folha); padding: 1rem; z-index: 15; animation: entra var(--dur-curta) var(--mola); transform-origin: top right; }
 
 @media (min-width: 64rem) { .metricas.cinco { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+.lucro-total { margin: 0; font-weight: 650; font-size: var(--t0); }
+.lucro-total .suave { font-weight: 500; font-size: var(--t-1); }
+.lucro-partes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 0; padding-top: 0.9rem; border-top: 1px solid var(--linha); }
+.lucro-partes dt { color: var(--suave); font-size: var(--t-1); }
+.lucro-partes dd { margin: 0; font-weight: 650; font-size: var(--t0); overflow-wrap: anywhere; }

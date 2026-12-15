@@ -131,3 +131,13 @@ def test_curva_do_ganho_uma_amostra_por_minuto(api):
     painel.registrar_ganho(con, D("0.003"), D(50000), 1_060_000)
     con.commit()
     assert [p["ganho"] for p in c.get("/curva").json()] == ["0.001", "0.003"]
+
+
+def test_lucro_da_grade_mais_flutuante_fecha_com_o_ganho_da_operacao(api):
+    c, con = api
+    c.post("/operacao/iniciar", json=PEDIDO); robo = motor(con)
+    for preco in ("49000", "50500", "49000", "50500"):                  # compra e vende: fecha ciclos
+        robo.grid.tick(D(preco)); robo.grid.salvar()
+    op = c.get("/estado").json()["carteira"]["operacao"]
+    assert op["ciclos"]["operacao_atual"] >= 1 and D(op["lucro_grade"]) > 0
+    assert D(op["lucro_grade"]) + D(op["pnl_flutuante"]) == D(op["ganho_em_moeda"]["operacao_atual"])
