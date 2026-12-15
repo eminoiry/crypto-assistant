@@ -13,7 +13,7 @@ from backend.config import carregar
 from backend.db import database
 from backend.engine import comandos
 from backend.notifications import central
-from backend.api import leitura
+from backend.api import grafico, leitura
 from backend.engine.robo import TAXA_PAPER, ESPACO_MAX, carteira_paper
 from backend.portfolio import painel
 
@@ -114,6 +114,16 @@ def sugestao(qtd: Decimal | None = Query(default=None, gt=0), con=Depends(banco)
         qtd = (livre * Decimal("0.6")).quantize(Decimal("0.001"), rounding="ROUND_FLOOR")
     v = leitura.sugestao_usdt(con, qtd) if qtd > 0 else None
     return {"qtd": str(qtd), "usdt_reservado": None if v is None else str(v), "espaco": carregar().grid_espaco}
+
+
+@app.get("/velas")
+def velas(intervalo: str = "15m", limite: int = Query(default=96, ge=20, le=500)):
+    if intervalo not in grafico.INTERVALOS:
+        raise HTTPException(422, f"intervalo deve ser um de {', '.join(grafico.INTERVALOS)}")
+    try:
+        return painel._texto(grafico.montar("BTCUSDT", intervalo, limite))
+    except Exception:   # sem internet ou Binance fora: a tela mostra "gráfico indisponível" e o resto continua
+        raise HTTPException(503, "velas indisponíveis agora")
 
 
 class CarteiraPaper(BaseModel):

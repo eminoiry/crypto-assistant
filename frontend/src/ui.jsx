@@ -23,8 +23,28 @@ export function useTema() {
     else document.documentElement.setAttribute('data-tema', tema)
     localStorage.setItem('tema', tema)
   }, [tema])
-  const proximo = () => setTema((t) => (t === 'auto' ? 'claro' : t === 'claro' ? 'escuro' : 'auto'))
-  return [tema, proximo]
+  return [tema, setTema]
+}
+
+// O estado da tela mora no endereço (#/rota?x=y): voltar, recarregar e favoritos funcionam.
+export function useRota() {
+  const ler = () => {
+    const [caminho, consulta = ''] = (location.hash.slice(1) || '/inicio').split('?')
+    return { caminho, params: Object.fromEntries(new URLSearchParams(consulta)) }
+  }
+  const [rota, setRota] = useState(ler)
+  useEffect(() => { const f = () => setRota(ler()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  const ir = (caminho, params = rota.params) => {
+    const q = new URLSearchParams(params).toString()
+    location.hash = q ? `${caminho}?${q}` : caminho
+  }
+  return [rota, ir]
+}
+
+export function useModo() {
+  const [avancado, setAvancado] = useState(() => localStorage.getItem('modo') === 'avancado')
+  useEffect(() => { localStorage.setItem('modo', avancado ? 'avancado' : 'basico') }, [avancado])
+  return [avancado, setAvancado]
 }
 
 // <dialog> nativo: foco preso, Esc fecha, clique fora fecha.
@@ -72,8 +92,13 @@ export const Engrenagem = () => (
     <circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" />
   </svg>
 )
-export const Lua = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
-  </svg>
+const Ico = ({ children }) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{children}</svg>
 )
+export const IcInicio = () => <Ico><path d="M4 11l8-7 8 7M6 10v9h12v-9" /></Ico>
+export const IcCarteira = () => <Ico><rect x="3" y="6" width="18" height="13" rx="3" /><path d="M16 12.5h2M3 10h18" /></Ico>
+export const IcAvisos = () => <Ico><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4" /></Ico>
+export const IcGrade = () => <Ico><path d="M4 8h16M4 12h16M4 16h16M8 4v16M16 4v16" /></Ico>
+export const IcCenario = () => <Ico><path d="M4 18l5-6 4 3 7-9" /></Ico>
+export const IcOk = () => <Ico><path d="M5 12.5l4.5 4.5L19 7.5" /></Ico>
+export const IcAlerta = () => <Ico><path d="M12 8v5M12 16.5v.01M10.3 4.5L3.5 17a2 2 0 0 0 1.7 3h13.6a2 2 0 0 0 1.7-3L13.7 4.5a2 2 0 0 0-3.4 0z" /></Ico>

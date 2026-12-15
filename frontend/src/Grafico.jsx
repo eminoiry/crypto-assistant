@@ -1,0 +1,172 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { get } from './api.js'
+import { hora, numero } from './format.js'
+
+const INTERVALOS = ['1m', '5m', '15m', '1h', '4h', '1d']
+const N = (s) => Number(s) // só para posicionar no desenho; nenhum valor em dinheiro é calculado aqui
+
+// Velas minimalistas. Básico: só as velas. Avançado: intervalo, Bollinger, suportes/resistências e a grade do robô.
+export default function Grafico({ avancado, grade, intervalo, aoMudarIntervalo }) {
+  const iv = avancado ? intervalo : '15m'
+  const [dados, setDados] = useState(null)
+  const [erro, setErro] = useState(false)
+  const [sobre, setSobre] = useState({ bollinger: false, nivelsr: false, grade: true })
+  const [i, setI] = useState(null) // vela sob o ponteiro
+  const caixa = useRef(null)
+  const [larg, setLarg] = useState(640)
+
+  useEffect(() => {
+    let vivo = true
+    const buscar = async () => {
+      try { const d = await get(`/velas?intervalo=${iv}&limite=${avancado ? 120 : 96}`); if (vivo) { setDados(d); setErro(false) } }
+      catch { if (vivo) setErro(true) }
+    }
+    setDados((d) => (d?.intervalo === iv ? d : null)); buscar()
+    const t = setInterval(() => { if (!document.hidden) buscar() }, 10000)
+    return () => { vivo = false; clearInterval(t) }
+  }, [iv, avancado])
+
+  useEffect(() => {
+    const el = caixa.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setLarg(Math.max(280, Math.floor(e.contentRect.width))))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [dados === null])
+
+  const alt = larg < 520 ? 260 : larg > 800 ? 400 : 340
+  const MD = 64 // margem direita para os preços
+  const g = useMemo(() => {
+    if (!dados) return null
+    const v = dados.velas
+    let lo = Math.min(...v.map((x) => N(x.min))), hi = Math.max(...v.map((x) => N(x.max)))
+    if (avancado && sobre.bollinger) for (const b of dados.bollinger) if (b) { lo = Math.min(lo, N(b.baixa)); hi = Math.max(hi, N(b.alta)) }
+    const pad = (hi - lo) * 0.08 || 1
+    lo -= pad; hi += pad
+    const W = larg - MD, passo = W / v.length
+    const y = (p) => 8 + (alt - 24) * (1 - (N(p) - lo) / (hi - lo))
+    const marcas = [0, 1, 2, 3].map((k) => lo + ((hi - lo) * (k + 0.5)) / 4)
+    return { v, lo, hi, W, passo, y, marcas }
+  }, [dados, larg, alt, sobre.bollinger, avancado])
+
+  const ultima = dados?.velas.at(-1)
+  const sel = i != null && dados ? dados.velas[i] : null
+
+  function mover(e) {
+    if (!g) return
+    const r = e.currentTarget.getBoundingClientRect()
+    const k = Math.floor((e.clientX - r.left) / g.passo)
+    setI(k >= 0 && k < g.v.length ? k : null)
+  }
+
+  // Rótulos: suportes/resistências à esquerda, marcos da grade à direita; as ordens são só traços (sem texto) para não poluir.
+  const linhaH = (p, rotulo, cls, lado = 'd') => {
+    if (!g || N(p) < g.lo || N(p) > g.hi) return null
+    const yy = g.y(p)
+    return (
+      <g key={`${cls}-${p}`} className={`lin ${cls}`}>
+        <line x1="0" x2={g.W} y1={yy} y2={yy} />
+        {rotulo && <text x={lado === 'e' ? 6 : g.W - 6} y={yy - 4} textAnchor={lado === 'e' ? 'start' : 'end'}>{rotulo} {numero(p, 0)}</text>}
+      </g>
+    )
+  }
+
+  return (
+    <section className="grafico" aria-label="Gráfico do Bitcoin">
+      <div className="grafico-topo">
+        <div>
+          <h2 className="rotulo-h">Bitcoin</h2>
+          <div className="preco" aria-live="off">{ultima ? numero(ultima.f, 2) : '—'}<span className="un"> USDT</span></div>
+        </div>
+        {avancado ? (
+          <div className="controles-grafico">
+            <div role="radiogroup" aria-label="Intervalo das velas" className="seg">
+              {INTERVALOS.map((x) => (
+                <button key={x} role="radio" aria-checked={iv === x} onClick={() => aoMudarIntervalo(x)}>{x}</button>
+              ))}
+            </div>
+            <div className="fichas" role="group" aria-label="Camadas do gráfico">
+              <button className="ficha" aria-pressed={sobre.bollinger} onClick={() => setSobre({ ...sobre, bollinger: !sobre.bollinger })}>Bollinger</button>
+              <button className="ficha" aria-pressed={sobre.nivelsr} onClick={() => setSobre({ ...sobre, nivelsr: !sobre.nivelsr })}>Suportes e resistências</button>
+              {grade && <button className="ficha" aria-pressed={sobre.grade} onClick={() => setSobre({ ...sobre, grade: !sobre.grade })}>Minha grade</button>}
+            </div>
+          </div>
+        ) : <span className="rotulo">Últimas 24 horas</span>}
+      </div>
+
+      <div className="grafico-area" ref={caixa} style={{ height: alt }}>
+        {erro && !dados && <p className="vazio" role="status">Gráfico indisponível agora. O robô continua funcionando.</p>}
+        {!dados && !erro && <div className="carregando" style={{ height: '100%' }} aria-label="Carregando gráfico" />}
+        {g && (
+          <svg key={iv} className="velas" width={larg} height={alt} role="img" tabIndex={0}
+            aria-label={`Velas de ${iv} do Bitcoin. Último preço ${numero(ultima.f, 2)} USDT. Mínima ${numero(Math.min(...g.v.map((x) => N(x.min))), 0)}, máxima ${numero(Math.max(...g.v.map((x) => N(x.max))), 0)}.`}
+            onPointerMove={mover} onPointerLeave={() => setI(null)}>
+            {g.marcas.map((p) => (
+              <g key={p} className="grade-h"><line x1="0" x2={g.W} y1={g.y(p)} y2={g.y(p)} /><text x={larg - 4} y={g.y(p) + 4} textAnchor="end">{numero(p, 0)}</text></g>
+            ))}
+
+            {avancado && sobre.bollinger && (() => {
+              const pts = (k) => dados.bollinger.map((b, j) => (b ? `${(j + 0.5) * g.passo},${g.y(b[k])}` : null)).filter(Boolean)
+              const alta = pts('alta'), baixa = pts('baixa')
+              return (
+                <g className="sobre-entra">
+                  <polygon className="banda" points={[...alta, ...baixa.slice().reverse()].join(' ')} />
+                  <polyline className="b-ext" points={alta.join(' ')} /><polyline className="b-ext" points={baixa.join(' ')} />
+                  <polyline className="b-meio" points={pts('meio').join(' ')} />
+                </g>
+              )
+            })()}
+
+            {avancado && sobre.nivelsr && (
+              <g className="sobre-entra">
+                {dados.resistencias.map((p) => linhaH(p, 'Resistência', 'res', 'e'))}
+                {dados.suportes.map((p) => linhaH(p, 'Suporte', 'sup', 'e'))}
+              </g>
+            )}
+
+            {avancado && grade && sobre.grade && (
+              <g className="sobre-entra">
+                {linhaH(grade.p0, 'Início', 'ref')}
+                {linhaH(grade.sl, 'Stop-Loss', 'sl')}
+                {linhaH(grade.sg, 'Stop-Gain', 'sg')}
+                {grade.niveis.map((n) => linhaH(n.preco, null, 'ordem'))}
+              </g>
+            )}
+
+            {g.v.map((x, j) => {
+              const cx = (j + 0.5) * g.passo, alta = N(x.f) >= N(x.a), larguraC = Math.max(1.5, Math.min(12, g.passo * 0.62))
+              const topo = g.y(Math.max(N(x.a), N(x.f))), base = g.y(Math.min(N(x.a), N(x.f)))
+              return (
+                <g key={x.t} className={`vela ${alta ? 'alta' : 'baixa'}`}>
+                  <line x1={cx} x2={cx} y1={g.y(x.max)} y2={g.y(x.min)} />
+                  <rect x={cx - larguraC / 2} y={topo} width={larguraC} height={Math.max(1, base - topo)} rx="1" />
+                </g>
+              )
+            })}
+
+            <g className="ultimo" style={{ transform: `translateY(${g.y(ultima.f)}px)` }}>
+              <line x1="0" x2={g.W} y1="0" y2="0" />
+              <rect x={g.W + 2} y="-10" width={MD - 4} height="20" rx="6" />
+              <text x={g.W + MD / 2} y="4" textAnchor="middle">{numero(ultima.f, 0)}</text>
+            </g>
+
+            {sel && (
+              <g className="cruz" pointerEvents="none">
+                <line x1={(i + 0.5) * g.passo} x2={(i + 0.5) * g.passo} y1="0" y2={alt} />
+              </g>
+            )}
+          </svg>
+        )}
+        {sel && (
+          <div className="dica" style={{ left: Math.min(Math.max((i + 0.5) * g.passo - 80, 0), larg - MD - 160) }} role="status">
+            <b>{hora(sel.t)}</b>
+            <dl>
+              <dt>Abertura</dt><dd>{numero(sel.a, 2)}</dd><dt>Máxima</dt><dd>{numero(sel.max, 2)}</dd>
+              <dt>Mínima</dt><dd>{numero(sel.min, 2)}</dd><dt>Fechamento</dt><dd>{numero(sel.f, 2)}</dd>
+            </dl>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
