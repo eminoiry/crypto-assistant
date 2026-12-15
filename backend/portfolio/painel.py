@@ -1,0 +1,104 @@
+"""Painel de carteira (plano 6.5 e 9.2). SÓ EXIBIÇÃO: lê o banco, nunca altera o robô.
+Destaque = quantidade de moeda e sua evolução. USDT e BRL entram só como referência (rótulo no campo)."""
+import json
+import time
+from decimal import Decimal
+
+import httpx
+
+from backend.engine.backtest import REGRAS_BTC
+from backend.exchange.paper import PaperExchange
+from backend.strategies import ESTRATEGIAS
+
+ROBO_ATIVO_S = 90          # heartbeat do motor é gravado a cada ~30 s
+
+
+class Cotacao:
+    """USDT→BRL pela API pública da Binance, com cache. Se falhar, devolve o último valor marcado como velho."""
+
+    def __init__(self, cliente=httpx, ttl_s: float = 60.0):
+        self.cliente, self.ttl_s = cliente, ttl_s
+        self.valor: Decimal | None = None
+        self.em: float = 0.0
+
+    def usdt_brl(self) -> tuple[Decimal | None, bool]:
+        """(cotação, velha?). None se nunca conseguiu."""
+        if self.valor is None or time.time() - self.em > self.ttl_s:
+            try:
+                r = self.cliente.get("https://api.binance.com/api/v3/ticker/price", params={"symbol": "USDTBRL"}, timeout=5)
+                r.raise_for_status()
+                self.valor, self.em = Decimal(r.json()["price"]), time.time()
+            except Exception:                    # noqa: BLE001 - referência visual: nunca derruba o painel
+                pass
+        return self.valor, self.valor is not None and time.time() - self.em > self.ttl_s
+
+
+def _texto(x):
+    """Decimal vira texto (o JSON padrão do FastAPI o transformaria em float e perderia precisão)."""
+    if isinstance(x, Decimal):
+        return format(x, "f")   # nunca notação científica (0E-28)
+    if isinstance(x, dict):
+        return {k: _texto(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_texto(v) for v in x]
+    return x
+
+
+def atualizar_pior_queda(con, patrimonio: Decimal) -> None:
+    """Chamada pelo motor a cada ~30 s com o patrimônio do robô EM MOEDA: guarda o pico e a pior queda desde o pico."""
+    l = con.execute("SELECT valor FROM settings WHERE chave='queda'").fetchone()
+    pico, pior = (Decimal(x) for x in json.loads(l[0])) if l else (patrimonio, Decimal(0))
+    pico = max(pico, patrimonio)
+    pior = max(pior, (pico - patrimonio) / pico) if pico > 0 else pior
+    con.execute("INSERT OR REPLACE INTO settings VALUES ('queda', ?)", (json.dumps([str(pico), str(pior)]),))
+
+
+def _ref(usdt: Decimal, brl: Decimal | None) -> dict:
+    return {"rotulo": "referência", "usdt": usdt, "brl": usdt * brl if brl else None}
+
+
+def montar(con, cotacao: Cotacao, agora_ms: int | None = None, regras=REGRAS_BTC) -> dict:
+    """Painel como dicionário, com todo número em TEXTO (Decimal). Sem robô/carteira: lista vazia."""
+    return _texto(_montar(con, cotacao, agora_ms, regras))
+
+
+def _montar(con, cotacao, agora_ms, regras) -> dict:
+    agora_ms = agora_ms or int(time.time() * 1000)
+    ex = PaperExchange.carregar(con, [regras])
+    hb = con.execute("SELECT valor FROM settings WHERE chave='heartbeat'").fetchone()
+    robo = {"ativo": bool(hb) and agora_ms - int(hb[0]) <= ROBO_ATIVO_S * 1000,
+            "ultimo_sinal_ms": int(hb[0]) if hb else None}
+    if ex is None:
+        return {"moedas": [], "robo": robo, "operacao": None}
+    base, quote, simbolo = regras.moeda_base, regras.moeda_cotacao, regras.simbolo
+    preco = ex.preco(simbolo)
+    brl, brl_velha = cotacao.usdt_brl()
+    moedas = []
+    for m in (base, quote):
+        livre, presa = ex.saldo(m), ex.saldo_preso(m)
+        moedas.append({"moeda": m, "total": livre + presa, "livre": livre, "em_ordens": presa,
+                       "referencia": _ref((livre + presa) * (preco if m == base else 1), brl)})
+    total_usdt = sum((x["referencia"]["usdt"] for x in moedas), Decimal(0))
+    painel = {"moedas": moedas, "robo": robo, "preco": preco, "moeda_principal": base,
+              "total_referencia": _ref(total_usdt, brl), "brl_velha": brl_velha, "operacao": None}
+    l = con.execute("SELECT estrategia FROM bot_state WHERE id=1").fetchone()
+    if l:
+        g = ESTRATEGIAS[l[0]].restaurar(ex, con, simbolo)
+        r = g.resumo(preco)
+        taxas = r["total"]["taxas"]
+        taxas_usdt = sum((v * (preco if m == base else 1) for m, v in taxas.items()), Decimal(0))
+        painel["operacao"] = {
+            "estrategia": g.estrategia, "estado": g.estado, "pausado": g.pausado,
+            "operacoes": r["total"]["operacoes"],
+            # métrica principal, em MOEDA e já líquida de taxas (patrimônio atual − só segurar o capital inicial)
+            "ganho_em_moeda": {"moeda": base, "operacao_atual": r["operacao_atual"]["lucro_em_moeda"],
+                               "total": r["total"]["lucro_em_moeda"]},
+            # OUTRA medida: só quantas unidades da moeda o robô tem a mais/menos (sem contar o USDT). Não é o ganho.
+            "variacao_moeda": {"moeda": base, "valor": g.base_robo - g.base_total0},
+            "moeda_inicial": g.base_total0, "moeda_do_robo": g.base_robo,
+            "pior_queda_pct": (Decimal(json.loads(q[0])[1]) * 100) if (q := con.execute(
+                "SELECT valor FROM settings WHERE chave='queda'").fetchone()) else None,
+            "ciclos": {"operacao_atual": r["operacao_atual"]["ciclos"], "total": r["total"]["ciclos"]},
+            "taxas": {"por_moeda": taxas, "equivalente": _ref(taxas_usdt, brl)},
+        }
+    return painel

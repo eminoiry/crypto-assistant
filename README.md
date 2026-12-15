@@ -1,7 +1,7 @@
 # Assistente de Investimentos e Grid Trading (Binance)
 
 Objetivo: crescer o capital **na própria moeda** (mais BTC, não mais dólar). Começa **sempre simulado**.
-Plano completo: `PLANO_PILOTO_ASSISTENTE_TRADING.md`. Status: **Fase 6 de 12 (SPQVJ); Fase 5 aprovada**. Taxa: descontada da moeda recebida (gatilho A, decidido).
+Plano completo: `PLANO_PILOTO_ASSISTENTE_TRADING.md`. Status: **Fase 8 de 12 em andamento (interface); Fases 1 a 7 aprovadas**. Taxa: descontada da moeda recebida (gatilho A, decidido).
 
 ## Instalar
 ```bash
@@ -117,3 +117,10 @@ Para alta constante. `backend/strategies/spqvj.py`:
 - Gravação: depois da troca, o robô é salvo como `conservador`. `backend/strategies/ESTRATEGIAS` mapeia nome → classe.
 - Espaço entre degraus: **1% por padrão** (decidido), configurável por `GRID_ESPACO` no `.env` ou `--espaco` nos scripts. O plano original dizia 5%.
 - `python scripts/simular_ao_vivo.py --estrategia spqvj` simula com dados reais. `python scripts/backtest_spqvj.py` compara SPQVJ x Conservador nos 5 períodos (velas diárias: não captam as oscilações do dia).
+
+## Fase 7: painel de carteira (backend)
+`backend/portfolio/painel.py` + rota `GET /carteira` (só leitura; a tela é da Fase 8). Todo número sai em **texto** (Decimal), nunca float.
+- **Número principal na tela (DECIDIDO): o ganho sobre "só segurar"**, em moeda e líquido de taxas (`operacao.ganho_em_moeda`), na operação atual e no total. A variação da quantidade de moeda (`variacao_moeda`) é outra medida, menor, só como detalhe: inclui moeda comprada com o USDT do próprio robô, então não é ganho.
+- USDT e BRL aparecem só como `referencia` (cotação pública USDTBRL da Binance, cache de 1 min; se falhar, usa o último valor marcado como velho ou omite o BRL).
+- Também: ciclos, taxas pagas (por moeda e em USDT), pior queda desde o pico (gravada pelo motor a cada ~30 s) e indicador "robô ativo/inativo" (sinal de vida dos últimos 90 s).
+- Limites: só BTC/USDT por enquanto; com o robô parado, preço e cotação ficam no último valor; nos primeiros ~30 s após iniciar o indicador pode mostrar "inativo".
