@@ -13,28 +13,30 @@ const NOME_OPCAO = {
 
 // Resultado: o número principal é o ganho em moeda. O resto só aparece se ajudar a decidir.
 export function Resumo({ e, avancado }) {
-  const op = e.carteira.operacao, moeda = e.carteira.moeda_principal, ganho = op.ganho_em_moeda.total
+  const op = e.carteira.operacao, moeda = e.carteira.moeda_principal, lucro = op.ganho_em_moeda.total
+  const m = e.carteira.moedas.find((x) => x.moeda === moeda), tot = e.carteira.total_referencia
   return (
     <section className="cartao resumo" aria-labelledby="h-res">
       <header>
-        <h2 id="h-res" className="rotulo-h">Ganho sobre só segurar</h2>
+        <h2 id="h-res" className="rotulo-h">Saldo total</h2>
         <span className="pilula">{op.pausado ? 'Pausado' : (NOME_ESTADO[op.estado] ?? op.estado)}</span>
       </header>
-      <div className={`grande ${sinalDe(ganho)}`}>{comSinal(ganho, 6)}<span className="un">{moeda}</span></div>
-      <p className="suave pequeno">Quanto a mais de {moeda} você tem, comparado a ter ficado parado. Já descontadas as taxas.</p>
-      <dl className="partes" aria-label="De onde vem o ganho">
-        <div><dt>Em {moeda}</dt><dd className={sinalDe(op.partes.moeda)}>{comSinal(op.partes.moeda, 6)}</dd></div>
-        <div><dt>Em USDT, contado em {moeda}</dt><dd className={sinalDe(op.partes.usdt_em_moeda)}>{comSinal(op.partes.usdt_em_moeda, 6)}</dd></div>
+      <div className="grande">{numero(m ? m.total : op.moeda_do_robo, 6)}<span className="un">{moeda}</span></div>
+      <p className={`lucro-total ${sinalDe(lucro)}`}>{comSinal(lucro, 6)} {moeda}<span className="suave"> lucro total, contra só segurar</span></p>
+      <dl className="lucro-partes" aria-label="De onde vem o lucro">
+        <div><dt>Lucro da grade</dt><dd className={sinalDe(op.lucro_grade)}>{comSinal(op.lucro_grade, 6)} {moeda}</dd></div>
+        <div><dt>PnL flutuante</dt><dd className={sinalDe(op.pnl_flutuante)}>{comSinal(op.pnl_flutuante, 6)} {moeda}</dd></div>
       </dl>
-      <dl className="metricas">
-        <div><dt>Moeda na operação</dt><dd>{numero(op.moeda_do_robo, 6)} {moeda}</dd></div>
-        <div><dt>Vendas e compras completas</dt><dd>{op.ciclos.operacao_atual}</dd></div>
+      <dl className="chave-valor">
+        <dt>Disponível</dt><dd>{numero(m?.livre ?? 0, 6)} {moeda}</dd>
+        <dt>Em ordens</dt><dd>{numero(m?.em_ordens ?? 0, 6)} {moeda}</dd>
+        <dt>Ciclos concluídos</dt><dd>{op.ciclos.operacao_atual}</dd>
         {avancado && <>
-          <div><dt>Variação da moeda</dt><dd>{comSinal(op.variacao_moeda.valor, 6)} {moeda}</dd></div>
-          <div><dt>Estratégia</dt><dd className="cap">{op.estrategia}</dd></div>
-          <div><dt>Ganho total, todas as operações</dt><dd>{comSinal(op.ganho_em_moeda.total, 6)} {moeda}</dd></div>
+          <dt>Estratégia</dt><dd className="cap">{op.estrategia}</dd>
+          <dt>Variação da moeda</dt><dd>{comSinal(op.variacao_moeda.valor, 6)} {moeda}</dd>
         </>}
       </dl>
+      {tot && <p className="referencia"><span className="tag-ref">estimativa</span><span>≈ {numero(tot.usdt, 2)} USDT</span>{tot.brl && <span>≈ R$ {numero(tot.brl, 2)}</span>}</p>}
     </section>
   )
 }
