@@ -88,7 +88,7 @@ MIGRACOES = [
 def conectar(caminho: str) -> sqlite3.Connection:
     if caminho != ":memory:":
         os.makedirs(os.path.dirname(caminho) or ".", exist_ok=True)
-    con = sqlite3.connect(caminho, timeout=30)   # espera até 30 s por outra gravação (disco lento)
+    con = sqlite3.connect(caminho, timeout=30, check_same_thread=False)   # a API abre e fecha em threads diferentes (uso sequencial); espera até 30 s por outra gravação (disco lento)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA journal_mode=WAL")  # robô e API compartilham o arquivo
     con.execute("PRAGMA foreign_keys=ON")

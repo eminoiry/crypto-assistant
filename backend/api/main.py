@@ -89,7 +89,7 @@ class Iniciar(BaseModel):
     @classmethod
     def cobre_taxas(cls, v):
         if v <= 2 * TAXA_PAPER:
-            raise ValueError(f"o espaçamento precisa ser maior que as taxas de ida e volta ({2 * TAXA_PAPER * 100}%)")
+            raise ValueError(f"o espaçamento precisa ser maior que as taxas de ida e volta ({str((2 * TAXA_PAPER * 100).normalize()).replace(".", ",")}%)")
         return v
 
 
@@ -104,9 +104,16 @@ def estado(con=Depends(banco)):
 
 
 @app.get("/sugestao")
-def sugestao(qtd: Decimal = Query(gt=0), con=Depends(banco)):
-    v = leitura.sugestao_usdt(con, qtd)
-    return {"usdt_reservado": None if v is None else str(v)}
+def sugestao(qtd: Decimal | None = Query(default=None, gt=0), con=Depends(banco)):
+    """Valores padrão seguros para a tela: espaçamento do .env, 60% do BTC livre (sem qtd) e USDT = qtd × preço."""
+    base = painel.montar(con, _cotacao)["moedas"]
+    livre = next((Decimal(m["livre"]) for m in base if m["moeda"] == "BTC"), None)
+    if livre is None:
+        livre = Decimal(carteira_paper(con)["BTC"])
+    if qtd is None:
+        qtd = (livre * Decimal("0.6")).quantize(Decimal("0.001"), rounding="ROUND_FLOOR")
+    v = leitura.sugestao_usdt(con, qtd) if qtd > 0 else None
+    return {"qtd": str(qtd), "usdt_reservado": None if v is None else str(v), "espaco": carregar().grid_espaco}
 
 
 class CarteiraPaper(BaseModel):
