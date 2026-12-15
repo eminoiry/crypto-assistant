@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { enviarComando, post } from './api.js'
-import { Avisos, Carteira, Cenario, Decisao, Grade, NOME_ESTADO, Propostas, Resumo, SemOperacao } from './Paginas.jsx'
-import { Dialogo, Engrenagem, IcAlerta, IcAvisos, IcCarteira, IcCenario, IcGrade, IcInicio, IcOk, useConsulta, useModo, useRota, useTema } from './ui.jsx'
+import { AvisosRecentes, Avisos, Carteira, CarteiraResumo, Cenario, Curva, Decisao, Grade, Historico, NOME_ESTADO, ProximasOrdens, Propostas, Protecao, Resumo, Risco, SemOperacao } from './Paginas.jsx'
+import { dataHora, hora } from './format.js'
+import { Dialogo, Engrenagem, IcHistorico, IcAlerta, IcAvisos, IcCarteira, IcCenario, IcGrade, IcInicio, IcOk, useConsulta, useModo, useRota, useTema } from './ui.jsx'
 import Config from './Config.jsx'
 import Grafico from './Grafico.jsx'
 import Iniciar from './Iniciar.jsx'
 
 const BASICO = [['/inicio', 'Início', IcInicio], ['/carteira', 'Carteira', IcCarteira], ['/avisos', 'Avisos', IcAvisos], ['/config', 'Ajustes', Engrenagem]]
-const AVANCADO = [['/grade', 'Grade', IcGrade], ['/cenario', 'Cenário', IcCenario]]
+const AVANCADO = [['/grade', 'Grade', IcGrade], ['/historico', 'Histórico', IcHistorico], ['/cenario', 'Cenário', IcCenario]]
 
 export default function App() {
   const { dados: e, erro, atualizar } = useConsulta('/estado', 3000)
@@ -39,6 +40,7 @@ export default function App() {
   const g = e.grade, op = e.carteira.operacao, ativo = e.carteira.robo.ativo
   const naoLidos = (avisos ?? []).filter((a) => !a.lida).length
   const itens = avancado ? [...BASICO.slice(0, 3), ...AVANCADO, BASICO[3]] : BASICO
+  const detalheRobo = avancado
   const titulo = itens.find(([c]) => c === caminho)?.[1] ?? 'Início'
 
   return (
@@ -67,7 +69,7 @@ export default function App() {
       <div className="coluna">
         <header className="topo">
           <h1>{titulo}</h1>
-          <span className={`pilula estado ${ativo ? 'bom' : 'ruim'}`} role="status">{ativo ? <IcOk /> : <IcAlerta />}{ativo ? 'Robô ativo' : 'Robô inativo'}</span>
+          <EstadoRobo ativo={ativo} detalhe={e.robo_detalhe} clicavel={detalheRobo} />
         </header>
 
         <main className="miolo" id="conteudo" tabIndex={-1} key={caminho}>
@@ -79,14 +81,27 @@ export default function App() {
               {g && g.estado !== 'OPERANDO' && e.decisao && <Decisao e={e} executar={executar} confirmar={confirmar} />}
               <Propostas avisos={avisos} g={g} executar={executar} />
               <div className="inicio">
-                <div className="inicio-resumo">{op ? <Resumo e={e} avancado={avancado} /> : <SemOperacao aoIniciar={() => setDlg('iniciar')} />}</div>
-                <div className="inicio-grafico cartao"><Grafico avancado={avancado} grade={g} intervalo={rota.params.i || '15m'} aoMudarIntervalo={(i) => ir('/inicio', { i })} /></div>
+                <div className="inicio-principal">
+                  <div className="inicio-grafico cartao"><Grafico avancado={avancado} grade={g} intervalo={rota.params.i || '15m'} aoMudarIntervalo={(i) => ir('/inicio', { i })} /></div>
+                  <CarteiraResumo e={e} />
+                  {avancado && op && <Curva moeda={e.carteira.moeda_principal} />}
+                </div>
+                <div className="inicio-lateral">
+                  {op ? <Resumo e={e} avancado={avancado} /> : <SemOperacao aoIniciar={() => setDlg('iniciar')} />}
+                  <Protecao g={g} />
+                  <ProximasOrdens g={g} />
+                </div>
+                <div className="inicio-baixo">
+                  <AvisosRecentes avisos={avisos} />
+                  {avancado && <Risco e={e} />}
+                </div>
               </div>
             </>
           )}
           {caminho === '/carteira' && <Carteira e={e} avancado={avancado} />}
           {caminho === '/avisos' && <Avisos avisos={avisos} aoLer={async (id) => { await post(`/notificacoes/${id}/lida`); atualizarAvisos() }} />}
           {caminho === '/grade' && <Grade e={e} aoCancelarRecompra={() => confirmar({ titulo: 'Cancelar a recompra?', texto: 'A ordem que espera no mercado será cancelada.', rotulo: 'Cancelar recompra', acao: () => executar('cancelar_recompra', {}, g.operacao_id, null, 'Recompra cancelada.') })} />}
+          {caminho === '/historico' && <Historico lado={rota.params.lado} aoMudarLado={(l) => ir('/historico', l ? { lado: l } : {})} />}
           {caminho === '/cenario' && <Cenario />}
           {caminho === '/config' && <Config config={e.config} aoMudar={atualizar} avisar={setToast} tema={tema} definirTema={definirTema} />}
         </main>
@@ -128,5 +143,38 @@ function Confirmar({ dados, aoFechar }) {
         <button className="btn" onClick={aoFechar}>Cancelar</button>
       </div>
     </Dialogo>
+  )
+}
+
+// Indicador de estado do robô. No Avançado vira botão e abre uma janela flutuante com os detalhes.
+function EstadoRobo({ ativo, detalhe, clicavel }) {
+  const [aberto, setAberto] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!aberto) return
+    const fora = (ev) => { if (!ref.current?.contains(ev.target)) setAberto(false) }
+    const esc = (ev) => { if (ev.key === 'Escape') setAberto(false) }
+    addEventListener('pointerdown', fora); addEventListener('keydown', esc)
+    return () => { removeEventListener('pointerdown', fora); removeEventListener('keydown', esc) }
+  }, [aberto])
+  useEffect(() => { if (!clicavel) setAberto(false) }, [clicavel])
+  const rotulo = <>{ativo ? <IcOk /> : <IcAlerta />}{ativo ? 'Robô ativo' : 'Robô inativo'}</>
+  if (!clicavel) return <span className={`pilula estado ${ativo ? 'bom' : 'ruim'}`} role="status">{rotulo}</span>
+  const mercadoOk = detalhe?.ultima_vela_ms && Date.now() - detalhe.ultima_vela_ms < 3 * 60 * 1000
+  return (
+    <div className="estado-robo" ref={ref}>
+      <button className={`pilula estado ${ativo ? 'bom' : 'ruim'}`} aria-expanded={aberto} aria-controls="janela-robo" onClick={() => setAberto(!aberto)}>{rotulo}</button>
+      {aberto && (
+        <div className="janela" id="janela-robo" role="dialog" aria-label="Estado do robô">
+          <dl className="chave-valor">
+            <dt>Modo</dt><dd>{detalhe.modo === 'paper' ? 'Simulação' : 'Conta real'}</dd>
+            <dt>Último sinal do robô</dt><dd>{hora(detalhe.ultimo_sinal_ms)}</dd>
+            <dt>Dados de mercado</dt><dd>{mercadoOk ? 'Chegando' : 'Sem dados recentes'}</dd>
+            <dt>Última vela recebida</dt><dd>{hora(detalhe.ultima_vela_ms)}</dd>
+            <dt>Operando desde</dt><dd>{dataHora(detalhe.desde_ms)}</dd>
+          </dl>
+        </div>
+      )}
+    </div>
   )
 }

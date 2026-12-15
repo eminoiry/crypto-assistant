@@ -34,7 +34,7 @@ export default function Grafico({ avancado, grade, intervalo, aoMudarIntervalo }
     return () => ro.disconnect()
   }, [dados === null])
 
-  const alt = larg < 520 ? 260 : larg > 800 ? 400 : 340
+  const alt = larg < 520 ? 260 : larg > 800 ? 470 : 340
   const MD = 64 // margem direita para os preços
   const g = useMemo(() => {
     if (!dados) return null

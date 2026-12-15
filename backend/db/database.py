@@ -82,6 +82,14 @@ MIGRACOES = [
         resultado TEXT
     );
     """,
+    # v5: curva do ganho em moeda (uma amostra por minuto enquanto há operação; a tela desenha a série)
+    """
+    CREATE TABLE serie_ganho (
+        tempo_ms INTEGER PRIMARY KEY,
+        ganho TEXT NOT NULL,
+        preco TEXT NOT NULL
+    );
+    """,
 ]
 
 

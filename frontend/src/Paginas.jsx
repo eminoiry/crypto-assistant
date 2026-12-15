@@ -1,4 +1,6 @@
-import { comSinal, hora, numero, sinalDe } from './format.js'
+import { useEffect, useState } from 'react'
+import { get } from './api.js'
+import { comSinal, dataHora, hora, numero, pctSinal, sinalDe } from './format.js'
 
 export const NOME_ESTADO = { OPERANDO: 'Operando', PAUSADO_SL: 'Parado pelo Stop-Loss', ENCERRADO_SG: 'Meta atingida', PARADO: 'Parado' }
 const NOME_OPCAO = {
@@ -20,12 +22,15 @@ export function Resumo({ e, avancado }) {
       </header>
       <div className={`grande ${sinalDe(ganho)}`}>{comSinal(ganho, 6)}<span className="un">{moeda}</span></div>
       <p className="suave pequeno">Quanto a mais de {moeda} você tem, comparado a ter ficado parado. Já descontadas as taxas.</p>
+      <dl className="partes" aria-label="De onde vem o ganho">
+        <div><dt>Em {moeda}</dt><dd className={sinalDe(op.partes.moeda)}>{comSinal(op.partes.moeda, 6)}</dd></div>
+        <div><dt>Em USDT, contado em {moeda}</dt><dd className={sinalDe(op.partes.usdt_em_moeda)}>{comSinal(op.partes.usdt_em_moeda, 6)}</dd></div>
+      </dl>
       <dl className="metricas">
         <div><dt>Moeda na operação</dt><dd>{numero(op.moeda_do_robo, 6)} {moeda}</dd></div>
         <div><dt>Vendas e compras completas</dt><dd>{op.ciclos.operacao_atual}</dd></div>
         {avancado && <>
           <div><dt>Variação da moeda</dt><dd>{comSinal(op.variacao_moeda.valor, 6)} {moeda}</dd></div>
-          <div><dt>Maior queda</dt><dd>{op.pior_queda_pct == null ? '—' : `${numero(op.pior_queda_pct, 2)}%`}</dd></div>
           <div><dt>Estratégia</dt><dd className="cap">{op.estrategia}</dd></div>
           <div><dt>Ganho total, todas as operações</dt><dd>{comSinal(op.ganho_em_moeda.total, 6)} {moeda}</dd></div>
         </>}
@@ -182,4 +187,159 @@ export function Propostas({ avisos, g, executar }) {
       </section>
     )
   })
+}
+
+// Onde o preço está entre o Stop-Loss e o Stop-Gain.
+export function Protecao({ g }) {
+  const b = g?.barra
+  if (!b) return null
+  return (
+    <section className="cartao" aria-labelledby="h-prot">
+      <h2 id="h-prot" className="rotulo-h">Proteção</h2>
+      <div className="trilho" role="img" aria-label={`Preço ${numero(b.preco, 2)}, entre o Stop-Loss ${numero(b.sl, 2)} e o Stop-Gain ${numero(b.sg, 2)}`}>
+        <div className="marcador" style={{ '--pos': `${Number(b.pos) * 100}%` }}><span /></div>
+      </div>
+      <div className="extremos">
+        <div><span className="rotulo">Stop-Loss</span><b>{numero(b.sl, 2)}</b><span className="perda">{pctSinal(b.sl_pct)}</span></div>
+        <div className="dir"><span className="rotulo">Stop-Gain</span><b>{numero(b.sg, 2)}</b><span className="ganho">{pctSinal(b.sg_pct)}</span></div>
+      </div>
+    </section>
+  )
+}
+
+export function ProximasOrdens({ g }) {
+  if (!g) return null
+  const linha = (n, nome) => n && (
+    <tr key={nome}><th scope="row">{nome}</th><td>{numero(n.preco, 2)}</td><td>{pctSinal(n.dist_pct)}</td><td>{numero(n.quantidade, 6)}</td></tr>
+  )
+  return (
+    <section className="cartao" aria-labelledby="h-prox">
+      <h2 id="h-prox" className="rotulo-h">Próximas ordens</h2>
+      {g.proxima_venda || g.proxima_compra ? (
+        <table className="tabela">
+          <thead><tr><th scope="col">Ordem</th><th scope="col">Preço</th><th scope="col">Distância</th><th scope="col">Quantidade</th></tr></thead>
+          <tbody>{linha(g.proxima_venda, 'Venda')}{linha(g.proxima_compra, 'Compra')}</tbody>
+        </table>
+      ) : <p className="vazio">Sem ordens abertas agora.</p>}
+      {g.pausado && <p className="ajuda">O robô está pausado: as ordens ficam pendentes até você retomar.</p>}
+    </section>
+  )
+}
+
+export function CarteiraResumo({ e }) {
+  const c = e.carteira, tot = c.total_referencia
+  const moedas = c.moedas.length ? c.moedas : Object.entries(e.config.carteira_paper).map(([moeda, total]) => ({ moeda, total, livre: total }))
+  return (
+    <section className="cartao" aria-labelledby="h-cr">
+      <header><h2 id="h-cr">Carteira</h2><a className="link" href="#/carteira">Ver tudo</a></header>
+      <dl className="chave-valor">
+        {moedas.map((m) => <FragmentoMoeda key={m.moeda} m={m} />)}
+      </dl>
+      {tot && <p className="referencia"><span className="tag-ref">referência</span><span>≈ {numero(tot.usdt, 2)} USDT</span>{tot.brl && <span>≈ R$ {numero(tot.brl, 2)}</span>}</p>}
+    </section>
+  )
+}
+const FragmentoMoeda = ({ m }) => (<><dt>{m.moeda}</dt><dd>{numero(m.total ?? m.livre, m.moeda === 'BTC' ? 6 : 2)}</dd></>)
+
+export function AvisosRecentes({ avisos }) {
+  const lista = (avisos ?? []).slice(0, 3)
+  return (
+    <section className="cartao" aria-labelledby="h-ar">
+      <header><h2 id="h-ar">Últimos avisos</h2><a className="link" href="#/avisos">Ver todos</a></header>
+      {lista.length === 0 ? <p className="vazio">Nada por aqui ainda.</p> : (
+        <ul className="lista">{lista.map((a) => (
+          <li key={a.id} className={`item nivel-${a.nivel} ${a.lida ? 'lida' : ''}`}>
+            <div className="meta"><span className="forte">{a.nivel === 'critico' ? 'Crítico' : a.nivel === 'importante' ? 'Importante' : 'Informativo'}</span><span className="suave">{hora(a.tempo_ms)}</span></div>
+            <div>{a.mensagem}</div>
+          </li>
+        ))}</ul>
+      )}
+    </section>
+  )
+}
+
+export function Risco({ e }) {
+  const r = e.risco, moeda = e.carteira.moeda_principal
+  if (!r) return null
+  return (
+    <section className="cartao" aria-labelledby="h-risco">
+      <h2 id="h-risco">Risco e exposição</h2>
+      <dl className="metricas">
+        <div><dt>Maior queda</dt><dd>{r.pior_queda_pct == null ? '—' : `${numero(r.pior_queda_pct, 2)}%`}</dd></div>
+        <div><dt>{moeda} preso em ordens</dt><dd>{r.moeda_em_ordens_pct == null ? '—' : `${numero(r.moeda_em_ordens_pct, 0)}%`}</dd></div>
+        <div><dt>USDT livre</dt><dd>{numero(r.usdt_livre, 2)}</dd></div>
+        <div><dt>Taxas pagas, em USDT</dt><dd>{numero(r.taxas_usdt, 2)}</dd></div>
+        <div><dt>Ciclos, todas as operações</dt><dd>{r.ciclos?.total ?? '—'}</dd></div>
+      </dl>
+    </section>
+  )
+}
+
+// Curva do ganho: uma linha, sem eixos, com a linha do zero. Os pontos vêm prontos do robô.
+export function Curva({ moeda }) {
+  const [pts, setPts] = useState(null)
+  useEffect(() => {
+    let vivo = true
+    const buscar = () => get('/curva').then((d) => vivo && setPts(d)).catch(() => {})
+    buscar(); const t = setInterval(() => { if (!document.hidden) buscar() }, 30000)
+    return () => { vivo = false; clearInterval(t) }
+  }, [])
+  const W = 320, H = 96
+  const v = (pts ?? []).map((p) => Number(p.ganho))
+  let desenho = null
+  if (v.length >= 2) {
+    const lo = Math.min(0, ...v), hi = Math.max(0, ...v), f = (hi - lo) || 1
+    const y = (x) => 6 + (H - 12) * (1 - (x - lo) / f)
+    const xs = (i) => (i / (v.length - 1)) * W
+    desenho = (
+      <svg viewBox={`0 0 ${W} ${H}`} className="curva" role="img" aria-label={`Curva do ganho em ${moeda}, de ${comSinal(pts[0].ganho, 6)} a ${comSinal(pts.at(-1).ganho, 6)}`} preserveAspectRatio="none">
+        <line className="zero" x1="0" x2={W} y1={y(0)} y2={y(0)} />
+        <polyline points={v.map((x, i) => `${xs(i)},${y(x)}`).join(' ')} />
+      </svg>
+    )
+  }
+  return (
+    <section className="cartao" aria-labelledby="h-curva">
+      <header><h2 id="h-curva">Curva do ganho</h2>{v.length >= 2 && <span className={`forte ${sinalDe(pts.at(-1).ganho)}`}>{comSinal(pts.at(-1).ganho, 6)} {moeda}</span>}</header>
+      {desenho ?? <p className="vazio">A curva aparece depois de alguns minutos de operação.</p>}
+      {desenho && <p className="ajuda">Desde {dataHora(pts[0].tempo_ms)}. A linha reta marca o zero: acima dela, você está ganhando em {moeda}.</p>}
+    </section>
+  )
+}
+
+export function Historico({ lado, aoMudarLado }) {
+  const [linhas, setLinhas] = useState(null)
+  const [erro, setErro] = useState(false)
+  useEffect(() => {
+    let vivo = true
+    const buscar = () => get(`/historico?limite=200${lado ? `&lado=${lado}` : ''}`).then((d) => { if (vivo) { setLinhas(d); setErro(false) } }).catch(() => vivo && setErro(true))
+    setLinhas(null); buscar(); const t = setInterval(() => { if (!document.hidden) buscar() }, 5000)
+    return () => { vivo = false; clearInterval(t) }
+  }, [lado])
+  return (
+    <div className="pagina-larga">
+      <section className="cartao" aria-labelledby="h-hist">
+        <header>
+          <h2 id="h-hist">Execuções</h2>
+          <div role="radiogroup" aria-label="Filtrar por lado" className="seg">
+            {[['', 'Todas'], ['BUY', 'Compras'], ['SELL', 'Vendas']].map(([id, nome]) => <button key={id} role="radio" aria-checked={(lado || '') === id} onClick={() => aoMudarLado(id)}>{nome}</button>)}
+          </div>
+        </header>
+        {erro && !linhas && <p className="aviso-faixa mau" role="alert">Não consegui carregar o histórico.</p>}
+        {!linhas && !erro && <div className="carregando" />}
+        {linhas && linhas.length === 0 && <p className="vazio">Nenhuma ordem executada ainda. As execuções aparecem aqui assim que o preço tocar uma ordem da grade.</p>}
+        {linhas && linhas.length > 0 && (
+          <div className="rolagem">
+            <table className="tabela">
+              <thead><tr><th scope="col">Hora</th><th scope="col">Lado</th><th scope="col">Origem</th><th scope="col">Preço</th><th scope="col">Quantidade</th><th scope="col">Valor (USDT)</th><th scope="col">Taxa</th></tr></thead>
+              <tbody>{linhas.map((l, i) => (
+                <tr key={`${l.tempo_ms}-${i}`}><td>{dataHora(l.tempo_ms)}</td><th scope="row">{l.lado === 'BUY' ? 'Compra' : 'Venda'}</th><td>{l.tipo === 'mercado' ? 'A mercado' : 'Grade'}</td>
+                  <td>{numero(l.preco, 2)}</td><td>{numero(l.quantidade, 6)}</td><td>{numero(l.valor, 2)}</td><td>{numero(l.taxa, l.moeda_taxa === 'BTC' ? 8 : 4)} {l.moeda_taxa}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  )
 }

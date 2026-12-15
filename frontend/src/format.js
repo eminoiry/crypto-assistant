@@ -19,3 +19,5 @@ export const pctParaFracao = (txt) => {
 export const fracaoParaPct = (f) => (f == null ? '' : String(Number(f) * 100).replace('.', ','))
 export const decimalTexto = (txt) => String(txt).trim().replace(',', '.')
 export const hora = (ms) => (ms ? new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—')
+export const dataHora = (ms) => (ms ? new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—')
+export const pctSinal = (s, d = 2) => (s == null ? '—' : `${comSinal(s, d)}%`)

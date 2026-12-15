@@ -100,5 +100,6 @@ export const IcCarteira = () => <Ico><rect x="3" y="6" width="18" height="13" rx
 export const IcAvisos = () => <Ico><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4" /></Ico>
 export const IcGrade = () => <Ico><path d="M4 8h16M4 12h16M4 16h16M8 4v16M16 4v16" /></Ico>
 export const IcCenario = () => <Ico><path d="M4 18l5-6 4 3 7-9" /></Ico>
+export const IcHistorico = () => <Ico><path d="M4 6h16M4 12h16M4 18h10" /></Ico>
 export const IcOk = () => <Ico><path d="M5 12.5l4.5 4.5L19 7.5" /></Ico>
 export const IcAlerta = () => <Ico><path d="M12 8v5M12 16.5v.01M10.3 4.5L3.5 17a2 2 0 0 0 1.7 3h13.6a2 2 0 0 0 1.7-3L13.7 4.5a2 2 0 0 0-3.4 0z" /></Ico>
