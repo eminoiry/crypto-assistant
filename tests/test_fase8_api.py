@@ -141,3 +141,13 @@ def test_lucro_da_grade_mais_flutuante_fecha_com_o_ganho_da_operacao(api):
     op = c.get("/estado").json()["carteira"]["operacao"]
     assert op["ciclos"]["operacao_atual"] >= 1 and D(op["lucro_grade"]) > 0
     assert D(op["lucro_grade"]) + D(op["pnl_flutuante"]) == D(op["ganho_em_moeda"]["operacao_atual"])
+
+
+def test_resposta_de_proposta_sg_conta_como_sucesso_para_a_tela(api):
+    c, con = api
+    c.post("/operacao/iniciar", json={**PEDIDO, "estrategia": "agressivo"}); robo = motor(con)
+    eid = robo.grid.propor_subida_sg("teste"); robo.grid.salvar()
+    cid = c.post("/comandos", json={"tipo": "recusar_sg", "operacao": int(robo.grid.operacao_id), "evento_id": eid}).json()["id"]
+    motor(con)
+    r = c.get(f"/comandos/{cid}").json()
+    assert r["resultado"] == "recusada" and r["ok"] is True

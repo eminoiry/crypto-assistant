@@ -40,6 +40,16 @@ class Nivel:
         return cls(d["ordem"], d["lado"], d["pend"], d["ciclo"], Decimal(d["acum_quote"]), Decimal(d["acum_base"]))
 
 
+def _ler_resultado_sg(r: dict | None) -> dict | None:
+    """O resultado do Stop-Gain vai ao banco como texto; aqui volta a Decimal (a tela precisa dele depois de recarregar)."""
+    if not r:
+        return None
+    dec = lambda v: Decimal(v)
+    b = r.get("conversao_bloqueada")
+    return {**r, **{k: dec(r[k]) for k in ("preco", "lucro_em_moeda", "lucro_total_em_moeda", "lucro_vendido") if k in r},
+            "conversao_bloqueada": ({**b, "lucro_operacao": dec(b["lucro_operacao"]), "lucro_total": dec(b["lucro_total"])} if b else None)}
+
+
 class GridBase:
     estrategia = "base"
 
@@ -577,7 +587,7 @@ class GridBase:
                  "qtd_total": self.qtd_total, "ciclos": self.ciclos, "ordem_avulsa": self.ordem_avulsa, "pausado": self.pausado, "hist": self.hist, "alerta_alta": self.alerta_alta, "ultima_vela_ms": self.ultima_vela_ms,
                  "base_total0": self.base_total0, "quote_total0": self.quote_total0,
                  "usdt_reservado": self.usdt_reservado, "compra_fixa_usdt": self.compra_fixa_usdt, "base_robo": self.base_robo,
-                 "quote_robo": self.quote_robo, "base0": self.base0, "quote0": self.quote0, "taxas": self.taxas,
+                 "resultado_sg": self.resultado_sg, "quote_robo": self.quote_robo, "base0": self.base0, "quote0": self.quote0, "taxas": self.taxas,
                  "niveis": {k: n.para_dict() for k, n in self.niveis.items()}, **self._extra()}
         with self.con:
             if hasattr(self.ex, "salvar"):
@@ -603,6 +613,7 @@ class GridBase:
         g.ciclos, g.ordem_avulsa, g.alerta_alta = d["ciclos"], d.get("ordem_avulsa"), d.get("alerta_alta", False)
         g.ultima_vela_ms, g.pausado = d.get("ultima_vela_ms", 0), d.get("pausado", False)
         g._restaurar_extra(d)
+        g.resultado_sg = _ler_resultado_sg(d.get("resultado_sg"))
         g.hist = {"ciclos": d["hist"]["ciclos"], "operacoes": d["hist"]["operacoes"],
                   "taxas": {k: Decimal(v) for k, v in d["hist"]["taxas"].items()}}
         g.base_total0, g.quote_total0 = Decimal(d["base_total0"]), Decimal(d["quote_total0"])
