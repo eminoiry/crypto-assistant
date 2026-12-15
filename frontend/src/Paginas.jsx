@@ -22,7 +22,7 @@ export function Resumo({ e, avancado }) {
         <span className="pilula">{op.pausado ? 'Pausado' : (NOME_ESTADO[op.estado] ?? op.estado)}</span>
       </header>
       <div className="grande">{numero(m ? m.total : op.moeda_do_robo, 6)}<span className="un">{moeda}</span></div>
-      <p className={`lucro-total ${sinalDe(lucro)}`}>{comSinal(lucro, 6)} {moeda}<span className="suave"> lucro total, contra só segurar</span></p>
+      <p className={`lucro-total ${sinalDe(lucro)}`}>{comSinal(lucro, 6)} {moeda}<span className="suave"> lucro total</span></p>
       <dl className="lucro-partes" aria-label="De onde vem o lucro">
         <div><dt>Lucro da grade</dt><dd className={sinalDe(op.lucro_grade)}>{comSinal(op.lucro_grade, 6)} {moeda}</dd></div>
         <div><dt>PnL flutuante</dt><dd className={sinalDe(op.pnl_flutuante)}>{comSinal(op.pnl_flutuante, 6)} {moeda}</dd></div>
