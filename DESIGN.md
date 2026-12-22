@@ -11,10 +11,10 @@ Regras fixas. Cada tela nova é revisada contra elas e testada no navegador (Pla
 - Ação principal grande, sempre no mesmo lugar (parte inferior central). Ações destrutivas pedem confirmação clara.
 
 ## Estrutura da tela (revisada na Fase 8)
-- **Menu lateral** (computador) que vira **barra de abas embaixo** (celular, abaixo de 60rem). Básico: Início, Carteira, Avisos, Ajustes. Avançado destrava Grade e Cenário (entram com uma animação curta). A chave Básico/Avançado fica no pé do menu e vale para o gráfico também.
+- **Menu lateral** (computador) que vira **barra de abas embaixo** (celular, abaixo de 60rem). Básico: Início, Carteira, Avisos, Ajustes. Avançado destrava Grade, Histórico e Cenário (entram com uma animação curta). A chave Básico/Avançado fica no pé do menu e vale para o gráfico também.
 - **Início** (computador): à esquerda o mercado e o que o robô faz (gráfico, próximas ordens, cenário do dia, curva do ganho); à direita o dinheiro (saldo total, proteção, risco em lista, carteira). As duas colunas terminam alinhadas. Sem operação, o cenário do dia fica à direita. Em coluna única: saldo, gráfico, proteção, ordens, cenário, risco, curva, carteira. Não há cartão de avisos: eles chegam por toast e ficam na página Avisos.
 - **Toasts de aviso** (`toasts.js`): computador no canto inferior direito, acima das ações; janela estreita ou toque, no topo. Comum sai em 10 s, crítico em 60 s, erro (sem dados de mercado, erro interno, comando que falhou) só quando fechado ou aberto. No máximo 5: o novo entra na ponta e empurra os outros; sai o mais antigo que não seja erro. O tempo pausa com o mouse em cima e com a aba escondida. Mouse: o cartão cresce e mostra o atalho e o X; toque: só a setinha, e tocar abre os Avisos. Arrastar para a direita remove. Movimento em mola, interrompível, só `transform`/`opacity`.
-- **Ganho em duas partes que somam o total:** "em moeda" (quantidade a mais de Bitcoin) e "em USDT, contado em moeda" (USDT a mais, ao preço atual).
+- **Cartão "Saldo total":** lucro dividido em "Lucro da grade" e "PnL flutuante" (e "Operações anteriores", se houver), que somam o lucro total. Decisão D-016 em [DECISIONS.md](DECISIONS.md).
 - **Avançado soma:** página Histórico (execuções com hora, lado, preço, quantidade, valor e taxa), Risco e exposição, Curva do ganho (uma amostra por minuto), Grade e Cenário, e a janela de estado do robô ao clicar em "Robô ativo".
 - Ação principal (Pausar/Retomar/Iniciar) e "Parar tudo" ficam sempre embaixo, no mesmo lugar, em todas as páginas.
 - Ajustes é uma **página**, não um diálogo. Diálogos só para confirmar ação destrutiva e para iniciar operação.
@@ -32,7 +32,7 @@ Vale para todo CSS do app (conferido com `sloplint --scope app`, que deve voltar
 - `overflow-x: clip` em `html` e `body`. Foco visível instantâneo em todo controle.
 - Rótulos, legendas e cabeçalhos de tabela em frase normal, sem MAIÚSCULAS espaçadas. Sem textos unidos por ponto médio, sem bolinhas decorativas de status (o estado do robô usa ícone e texto), sem cartão dentro de cartão com sombra, sem emoji como ícone, sem gradiente roxo.
 - Primeira linha do CSS é o carimbo Hallmark, depois a linha de crítica.
-- Cor de destaque só para ação principal, seleção e estado. Menu lateral só porque pedimos; regra do Hallmark é "ganhar o direito" com muitos destinos, então ele não cresce além de 6 itens.
+- Cor de destaque só para ação principal, seleção e estado. Menu lateral só porque pedimos; regra do Hallmark é "ganhar o direito" com muitos destinos, então ele não cresce além dos atuais (4 no Básico, 7 no Avançado).
 - Estados de carregando, vazio, erro e "robô inativo" em toda região que carrega dados.
 
 ## Movimento
@@ -50,9 +50,7 @@ Vale para todo CSS do app (conferido com `sloplint --scope app`, que deve voltar
 - Checar: sem rolagem lateral, sem texto cortado, fluxo principal clicável por teclado, console sem erros, capturas salvas em `shots/`.
 - Fluxos mínimos: iniciar operação em simulação, escolher estratégia, aprovar/recusar aviso, botão de emergência.
 
-Nota: partes da skill `design-taste-frontend` e do Hallmark pensadas para sites de marketing (heróis, uma seção por tela, limite de palavras, efeitos) não se aplicam; vale a disciplina de sistema único e o piso acima.
-
-Nota anterior: partes da skill `design-taste-frontend` pensadas para sites de marketing (heróis, uma seção por tela, efeitos) não se aplicam a um painel de uso diário; vale dela só a disciplina de sistema único (um estilo de botão, de cartão, de raio) e de verificar em navegador real.
+Nota: partes da skill `design-taste-frontend` e do Hallmark pensadas para sites de marketing (heróis, uma seção por tela, limite de palavras, efeitos) não se aplicam; vale a disciplina de sistema único (um estilo de botão, de cartão, de raio), a verificação em navegador real e o piso acima.
 
 ## Reações e movimento
 
@@ -62,3 +60,4 @@ Nota anterior: partes da skill `design-taste-frontend` pensadas para sites de ma
 - Avisos: "Marcar todos como lidos" no cabeçalho, só quando há não lidos; marca até o último aviso mostrado.
 - **Cenário**: computador, à esquerda o resumo e "Se acontecer", à direita a estratégia (primeiro) e a agenda; embaixo, em largura total, Bitcoin e Ethereum (veredito à esquerda, janelas à direita) e depois notícias e economia. Celular: estratégia, resumo, se acontecer, agenda, Bitcoin e Ethereum, notícias. A primeira frase do resumo é a manchete. Sem cartão dentro de cartão.
 - **Histórico** em tela estreita: cada execução vira um bloco com rótulo e valor; nunca rolagem lateral.
+- **Testnet**: pílula "Testnet" (fundo de aviso) ao lado do estado do robô, em todas as telas; os textos de "simulação" passam a dizer Testnet.

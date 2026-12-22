@@ -1,7 +1,7 @@
 # Assistente de Investimentos e Grid Trading (Binance)
 
 Objetivo: crescer o capital **na própria moeda** (mais BTC, não mais dólar). Começa **sempre simulado**.
-Plano completo: `PLANO_PILOTO_ASSISTENTE_TRADING.md`. Status: **Fases 1 a 10 de 12 aprovadas**. Taxa: descontada da moeda recebida (gatilho A, decidido).
+Para agentes de IA, comece por [AGENTS.md](AGENTS.md). Decisões: [DECISIONS.md](DECISIONS.md). Funcionamento: [ARCHITECTURE.md](ARCHITECTURE.md). Plano original: [PLANO_PILOTO_ASSISTENTE_TRADING.md](PLANO_PILOTO_ASSISTENTE_TRADING.md). Status: **Fases 1 a 11 de 12 concluídas, com a auditoria 11.1; a Fase 12 (modo real) não foi autorizada**.
 
 ## Instalar
 ```bash
@@ -24,66 +24,45 @@ Regras da interface em `DESIGN.md`.
 ## Segurança
 - Modo real fica desligado (`TRADING_MODE=paper`). Nunca habilite saque na chave da Binance.
 - O `.env` nunca vai para o Git.
-- Os gatilhos A, B e D estão decididos (ver `.env.example`); o C (fonte de notícias de reserva): Cointelegraph Brasil.
-
-## Decisões de arquitetura
-- Exchange é **síncrona** (simples); o motor assíncrono a chama via `asyncio.to_thread`.
-- Quantias e preços usam `Decimal` (nunca float).
-- A carteira do `PaperExchange` é salva no banco (`salvar` / `carregar`); o motor (Fase 4) deve chamar `salvar` a cada execução.
-- Velas: histórico por REST pública (`baixar_historico`) e tempo real por WebSocket (`Feed`, reconecta sozinho). `Feed.atualizado()` fica falso se os dados envelhecerem; o motor deve parar de criar ordens nesse caso.
-- Indicadores em `backend/market/indicators.py`: média móvel, RSI, ATR, volatilidade, suporte/resistência.
-- `sincronizar()` grava o histórico no banco; o `Feed` o chama a cada (re)conexão para não deixar buracos. Use `Feed(..., Gravador(caminho_db), ao_conectar=lambda: sincronizar(caminho_db, ...))` para gravar cada vela ao vivo. Erros do nosso callback ficam em `ultimo_erro_callback` e não derrubam a conexão.
+- Os quatro gatilhos do plano estão decididos: A é D-001, B é D-002, D é D-022 ([DECISIONS.md](DECISIONS.md)); C (notícias de reserva) é o Cointelegraph Brasil.
 
 ## Motor de grid (Fase 4)
-- `backend/strategies/grid_base.py` (+ `conservador.py`): grade 3+3 geométrica (5% padrão), sempre 1 ordem por degrau.
+- `backend/strategies/grid_base.py` (+ `conservador.py`): grade 3+3 geométrica (1% padrão), sempre 1 ordem por degrau.
   Venda executada → recompra com todo o USDT recebido; compra executada → revende só o necessário para recuperar o USDT (a moeda extra é o lucro).
-- **Decisões do usuário (gatilho B):** lucro = patrimônio final − inicial **em moeda** (pode ser negativo); o botão "Converter lucro" só vende se for positivo;
-  ao tocar o SG com o botão desligado nada é vendido nem comprado. O robô usa só o **USDT reservado** (campo informado pelo usuário; sugestão = moeda × P0) e nunca vende moeda para completar.
-- Stop-Loss: cancela ordens e pausa (`PAUSADO_SL`). Pós-SG/SL há o cartão de decisão (`opcoes_decisao` / `decidir(..., confirmado=True)`): manter, vender (só SL), recomprar a mercado ou limite (só com USDT gerado pelas vendas) ou reiniciar a grade.
+- Lucro, "Converter lucro", USDT reservado e o que acontece no Stop-Gain e no Stop-Loss: D-002 a D-006 em [DECISIONS.md](DECISIONS.md) e [motor](docs/arquitetura/motor.md#stop-loss-e-stop-gain).
 - Backtest (`backend/engine/backtest.py`): velas → caminho O-L-H-C (alta) ou O-H-L-C (baixa); relata em moeda e compara com "só segurar".
-- Executor de simulação (`backend/engine/runner.py`): `montar_paper(caminho_db, grid)` liga Feed → grava velas → grid simulado → salva, e o grid só cria ordens com o feed atualizado (testado com WebSocket falso; a execução ao vivo de ponta a ponta ainda não foi feita). Um grid em alta forte termina com MENOS moeda que só segurar (o app avisará e sugerirá SPQVJ).
-
-### Fica para depois (de propósito)
-- Fase 5: entregar os eventos (`events`) como avisos no app e no Telegram; aprovação do SG (Agressiva).
-- Fase 6: SPQVJ (o aviso de alta forte já o cita).
-- Fase 11: conciliar ordens com a Binance real ao reiniciar; taxa lida da conta.
+- Um grid em alta forte termina com MENOS moeda que só segurar (o app avisa e sugere SPQVJ).
 
 ### Limites conhecidos
 - O backtest real de 1h (1000 velas, 41 dias) foi substituído pelo [RESULTADOS_BACKTEST.md](RESULTADOS_BACKTEST.md); não tire conclusões dele.
 
 ## Condições da aprovação da Fase 4
-1. **Operação atual × total acumulado** (feito): `grid.resumo(preco)` devolve os dois. `reiniciar` (e, na Fase 6, a troca SPQVJ → Conservador) só zera a operação atual; ciclos, taxas e a comparação com "só segurar" continuam acumulando desde a primeira operação.
+1. **Operação atual × total acumulado** (feito): `grid.resumo(preco)` devolve os dois. `reiniciar` (e a troca SPQVJ → Conservador) só zera a operação atual; ciclos, taxas e a comparação com "só segurar" continuam acumulando desde a primeira operação.
 2. **Backtest em vários períodos** (feito): `python scripts/backtest_periodos.py` → [RESULTADOS_BACKTEST.md](RESULTADOS_BACKTEST.md) (velas diárias, 1 ano cada: alta, queda, lateral; com e sem taxa; parar × reiniciar após SL/SG). Velas diárias escondem as oscilações do dia, então os ciclos reais seriam mais.
-3. **Simulação de ponta a ponta com dados reais** (script pronto, **rodada de dias PENDENTE, é com você**). Só testei alguns minutos, com uma parada e retomada. **A Fase 11 só começa depois do relatório dessa rodada.** Na Fase 11, a Testnet será testada com WebSocket real.
+3. **Simulação de ponta a ponta com dados reais** (feita de 10 a 14/12/2026, ver [HISTORY.md](HISTORY.md)). Para repetir:
    Protocolo:
    1. Rode a partir de uma **cópia** da pasta do projeto (novo `.venv` + `pip install -r requirements.txt`), para as mudanças das próximas fases não alterarem o código durante a medição.
-   2. Inicie com `caffeinate -i python scripts/simular_ao_vivo.py` (o Mac não dorme sozinho).
+   2. Inicie com `caffeinate -i python scripts/rodar_robo.py` (o Mac não dorme sozinho).
    3. Durante a rodada: uma vez, desligue o Wi-Fi por ~5 min; outra vez, pare com Ctrl+C, espere pelo menos 30 min e inicie de novo.
-   4. Ao fim, `python scripts/relatorio_simulacao.py`. **Passa se:** pelo menos 1 `robo_retomado`, 0 buracos nas velas, grade íntegra, `erro_cb None` nas linhas do console **e** a linha "Última vela de 1m gravada vs último sinal de vida" do relatório mostrando **OK** (menos de 2 min). Atenção: nesta cópia mais antiga o aviso `feed_reconectou` conta também tentativas de reconexão que falharam; ele não prova que a conexão voltou. O que prova é a última vela gravada estar fresca e sem buracos depois de religar o Wi-Fi.
-4. **Aviso de alta forte** (evento feito; **entrega no app e no Telegram é da Fase 5**): durante a operação, uma vez por operação, quando todas as vendas executaram e o grid está atrás de só segurar, grava o evento `alta_forte` (nível importante). A Fase 5 precisa entregá-lo no app **e** no Telegram.
-
-### Regra do "Converter lucro"
-Com o botão ligado, ao tocar o SG só vende se o lucro da **operação** e o **total acumulado** estiverem positivos, e no máximo o menor dos dois. Os dois números aparecem no evento do SG. **DECIDIDO.** Quando a venda é bloqueada, o app explica o motivo e oferece "Vender mesmo assim" (com confirmação, só o número positivo, limitado à moeda que o robô tem); o robô nunca vende sozinho contra a regra.
+   4. Ao fim, `python scripts/relatorio_simulacao.py` (com o `.env` em modo `paper`, ou com `--db`). **Passa se:** pelo menos 1 `robo_retomado`, 0 buracos nas velas, grade íntegra, nenhum aviso `erro_interno` **e** a linha "Última vela de 1m gravada vs último sinal de vida" do relatório mostrando **OK** (menos de 2 min).
+4. **Aviso de alta forte** (feito, no app e no Telegram): uma vez por operação, quando todas as vendas executaram e o grid está atrás de só segurar.
 
 ## Fase 5: estratégia Agressiva e notificações
 
-**Agressiva** (`backend/strategies/agressivo.py`): o Stop-Loss sobe um degrau a cada marco (+1, +2, +3) e nunca desce; novo ciclo de operação zera os marcos (os totais não). O Stop-Gain só sobe com **aprovação**: `propor_subida_sg(motivo)` cria um pedido (uma proposta por vez, o SG atual vale até aprovar); ao aprovar, o motor confere que ainda é a mesma operação e que o novo SG está acima do preço e do SG atual. Quem propõe é o relatório de cenários (`propor_sg`): a IA vê alta, o Ethereum confirma (andam juntos em 30 dias ≥ 0,6, ETH subiu em 7 dias e o Bitcoin não está caro), o preço está acima do início e não houve proposta em 24 h.
+**Agressiva** (`backend/strategies/agressivo.py`): o Stop-Loss sobe um degrau a cada marco (+1, +2, +3) e nunca desce; novo ciclo de operação zera os marcos (os totais não). O Stop-Gain só sobe com **aprovação**: `propor_subida_sg(motivo)` cria um pedido (uma proposta por vez, o SG atual vale até aprovar); ao aprovar, o motor confere que ainda é a mesma operação e que o novo SG está acima do preço e do SG atual. Quem propõe é o relatório de cenários (`propor_sg`; condições nas Fases 9 e 10).
 
-**Pausa** (decidida no gatilho D e ajustada pelo usuário): cancela as ordens abertas, que viram pendentes e são recriadas quando você retoma no app; nada é comprado nem vendido enquanto pausado. SL, SG e contabilidade continuam valendo. Numa ordem parcial, a parte já executada gera a ordem oposta (pendente) e o resto é cancelado. Enquanto pausado o mercado pode passar pelos degraus sem executar nada; ao retomar, degraus que o preço já cruzou ficam pendentes até o preço voltar. A recompra limite pedida por você (fora da grade) não é cancelada. Retomar só no app.
+**Pausa:** D-007 em [DECISIONS.md](DECISIONS.md); detalhes em [motor](docs/arquitetura/motor.md#pendentes-e-pausa). Enquanto pausado o mercado pode passar pelos degraus sem executar nada; ao retomar, eles ficam pendentes até o preço voltar. Retomar só no app.
 
 **Portão único de ordens** (`GridBase._colocar`): pausa ou dados de mercado velhos viram ordem "pendente". Antes, uma execução podia criar a ordem oposta mesmo com dados velhos.
 
-**Arquitetura dos avisos**
-- O motor é o único que altera o robô. App e Telegram só **inserem comandos** (`comandos`); o motor os aplica a cada ~1,5 s (não depende de haver preços), na mesma transação que salva o estado, e rejeita comandos de operação antiga.
-- Avisos = tabela `events` (com estado por canal). O app lê a tabela; o Telegram tem fila própria com tentativas, e falha dele nunca afeta o robô nem o app.
-- API (`backend/api/main.py`, só `127.0.0.1`; autenticação na Fase 12): `GET /notificacoes`, `POST /notificacoes/{id}/lida`, `POST /comandos`, `GET/PUT /config/telegram-niveis`.
+**Avisos, comandos e rotas:** [API, tela e avisos](docs/arquitetura/api-e-tela.md).
 
 **Telegram** (HTTP direto com `httpx`, sem biblioteca nova, para manter o projeto simples)
 1. Crie o bot com @BotFather e ponha o token em `.env` (`TELEGRAM_BOT_TOKEN`). Nunca cole o token em conversa.
 2. Mande `/start` ao bot e rode `python scripts/telegram_chat_id.py`; copie o número para `TELEGRAM_CHAT_ID`.
 3. Níveis enviados: padrão crítico + importante (mude no app). O aviso `alta_forte` vai **sempre**.
 4. Só o seu chat é atendido (os outros são ignorados sem resposta). O único botão é **Pausar robô**, com confirmação de uso único que vence em 5 min. O token nunca é registrado (erros guardam só o tipo da exceção).
-5. **Teste real no Telegram é seu**: aqui só testei com um Telegram de mentira.
+5. Testado de verdade em 10/12/2026 com `python scripts/testar_telegram.py` (envia mensagem real).
 
 **Mapa dos avisos do plano (seção 7)**
 | Aviso | Evento | Estado |
@@ -91,17 +70,15 @@ Com o botão ligado, ao tocar o SG só vende se o lucro da **operação** e o **
 | Operação iniciada / ordem executada | `operacao_iniciada`, `ordem_executada` | feito (informativo) |
 | Stop-gain / stop-loss | `stop_gain`, `stop_loss` | feito |
 | Pedido de aprovação do SG | `proposta_sg` | feito (no app; sem botão no Telegram) |
-| Robô offline / voltou | `robo_retomado` | só ao voltar; indicador "ativo/inativo" na Fase 8 |
+| Robô offline / voltou | `robo_retomado` | só ao voltar; a tela mostra "ativo/inativo" |
 | Falha de conexão/API | `feed_sem_dados` (caiu), `feed_reconectou` (só quando volta de verdade, com o tempo fora), `erro_interno` | feito |
 | Alta forte | `alta_forte` | feito, sempre no Telegram |
 | Saldo de BNB baixo | | N/A (taxa descontada da moeda) |
-| Reposicionamento SPQVJ / troca de modo | | Fase 6 |
+| Reposicionamento SPQVJ / troca de modo | `spqvj_reposicionou`, `spqvj_para_conservador` | feito |
 | Resumo diário do cenário | `resumo_cenario` | pronto (Fase 9) |
 | Cartão de decisão, "Vender mesmo assim" na tela | `decidir`, `vender_mesmo_assim` (comandos) | pronto (tela na Fase 8) |
 
-**Telegram fora do ar não perde avisos:** queda de rede não gasta tentativa (espera com backoff até 5 min e reenvia); respeita o limite 429; só desiste de um aviso após 24 h ou 5 erros HTTP; avisos que saem atrasados mostram a hora em que aconteceram.
-
-**Comandos que usam o preço** (`decidir`, `vender_mesmo_assim`, `aprovar_sg`) exigem informar a operação e são recusados (com aviso) se os dados de mercado estiverem velhos.
+**Telegram fora do ar não perde avisos:** ver [Telegram](docs/arquitetura/api-e-tela.md#telegram-backendnotificationstelegrampy). **Comandos com dados velhos são recusados:** ver [comandos](docs/arquitetura/motor.md#comandos-backendenginecomandospy).
 
 **Interface (Fase 8):** aprovações, cartão de decisão e "Vender mesmo assim" funcionam na tela.
 
@@ -110,31 +87,62 @@ Para alta constante. `backend/strategies/spqvj.py`:
 - Só **2 compras reais** (-1 e -2); **nenhuma venda**. A moeda do robô fica parada e sobe com o mercado.
 - **Ordem-fantasma** em +1 (só no sistema). Quando o preço a toca, o robô **cancela as compras, confirma o cancelamento e só então cria as novas** mais acima (P0 sobe; em salto grande sobe vários degraus de uma vez). Se o cancelamento falhar (a ordem executou), nada novo é criado e tenta de novo no próximo preço.
 - Se o **-1 executar**, a compra fica (queda pequena). Se o preço tocar o **-2**, o SPQVJ acaba e o robô vira **Conservador no preço atual** (novo P0), com a grade 3+3 dimensionada ao que a moeda e o USDT do robô permitem. **O acumulado não zera** (totais, ciclos, taxas e a comparação com "só segurar" continuam).
-- Sem moeda/USDT para montar a grade: fica parado e pede decisão (aviso crítico `spqvj_sem_saldo`).
+- Sem moeda/USDT para montar a grade: a operação para e você inicia uma nova quando quiser (aviso crítico `spqvj_sem_saldo`).
 - Se a troca for pedida com dados de mercado velhos, ela espera (`troca_pendente`) e acontece no primeiro preço atualizado.
-- **DECIDIDO pelo usuário:** (1) o SPQVJ usa o **mesmo espaçamento da grade** (1% por padrão); (2) SL/SG do Conservador continuam **em degraus** (4 degraus; a 1% ficam a ~4% de P0); (3) **sem Stop-Loss nem Stop-Gain no modo SPQVJ**: quem protege é o gatilho do -2, e depois da troca vale o SL/SG normal do Conservador.
-- **Riscos conhecidos dessas escolhas** (medidos nos últimos 14 dias, com queda de 21%): a 1%, o SPQVJ ficou ativo ~1 dia antes de desarmar (a 5%, ~2,5 dias), e o SL de 4 degraus a 1% fica perto do ruído do mercado. Revisar na Fase 11, com dados reais.
+- Espaçamento, stops em degraus e SPQVJ sem stops: D-008 a D-010 em [DECISIONS.md](DECISIONS.md).
+- **Riscos conhecidos dessas escolhas** (medidos nos últimos 14 dias, com queda de 21%): a 1%, o SPQVJ ficou ativo ~1 dia antes de desarmar (a 5%, ~2,5 dias), e o SL de 4 degraus a 1% fica perto do ruído do mercado. Falta revisar com dados reais por vários dias.
 - Avisos: cada reposicionamento é `informativo` (aparece no app; para receber no Telegram, inclua o nível informativo); a troca para Conservador é `importante`.
 - Gravação: depois da troca, o robô é salvo como `conservador`. `backend/strategies/ESTRATEGIAS` mapeia nome → classe.
-- Espaço entre degraus: **1% por padrão** (decidido), configurável por `GRID_ESPACO` no `.env` ou `--espaco` nos scripts. O plano original dizia 5%.
-- `python scripts/simular_ao_vivo.py --estrategia spqvj` simula com dados reais. `python scripts/backtest_spqvj.py` compara SPQVJ x Conservador nos 5 períodos (velas diárias: não captam as oscilações do dia).
+- A estratégia é escolhida no app, ao iniciar a operação. `python scripts/backtest_spqvj.py` compara SPQVJ x Conservador nos 5 períodos (velas diárias: não captam as oscilações do dia).
 
 ## Fase 7: painel de carteira (backend)
-`backend/portfolio/painel.py` + rota `GET /carteira` (só leitura; a tela é da Fase 8). Todo número sai em **texto** (Decimal), nunca float.
-- **Número principal na tela (DECIDIDO): o ganho sobre "só segurar"**, em moeda e líquido de taxas (`operacao.ganho_em_moeda`), na operação atual e no total. A variação da quantidade de moeda (`variacao_moeda`) é outra medida, menor, só como detalhe: inclui moeda comprada com o USDT do próprio robô, então não é ganho.
+`backend/portfolio/painel.py` + rota `GET /carteira` (só leitura).
+- Número grande na tela: BTC total da carteira (D-016). O lucro (`ganho_em_moeda`) continua sendo o ganho sobre "só segurar", líquido de taxas. A variação da quantidade de moeda (`variacao_moeda`) é outra medida, menor, só como detalhe: inclui moeda comprada com o USDT do próprio robô, então não é ganho.
 - USDT e BRL aparecem só como `referencia` (cotação pública USDTBRL da Binance, cache de 1 min; se falhar, usa o último valor marcado como velho ou omite o BRL).
 - Também: ciclos, taxas pagas (por moeda e em USDT), pior queda desde o pico (gravada pelo motor a cada ~30 s) e indicador "robô ativo/inativo" (sinal de vida dos últimos 90 s).
 - Limites: só BTC/USDT por enquanto; com o robô parado, preço e cotação ficam no último valor; nos primeiros ~30 s após iniciar o indicador pode mostrar "inativo".
 
 ## Fase 9: notícias e cenários
-A cada 4 horas o robô junta velas de 4 h e manchetes (RSS do Investing.com; Cointelegraph Brasil se falhar) e grava um relatório com cenários "se X, então Y". O resumo de 3 linhas aparece no Início (Básico), o completo em Cenário (Avançado) e, uma vez por dia depois das 8h, no Telegram.
+A cada 4 horas o robô junta velas de 4 h e manchetes (RSS do Investing.com; Cointelegraph Brasil se falhar) e grava um relatório com cenários "se X, então Y". O resumo de 3 linhas aparece no Início (nos dois modos), o completo em Cenário (Avançado) e, uma vez por dia depois das 8h, no Telegram.
 
 - **Quem analisa** (Ajustes): Sem IA (padrão, só regras sobre o gráfico), Gemini (`GEMINI_API_KEY`; no plano gratuito o Google usa o que recebe) ou Anthropic Haiku (`ant auth login` ou `ANTHROPIC_API_KEY`; CLI `ant`: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart. Se o Claude Code avisar que o `/login` dele está expirando, rode `/login` antes, ou ele pode passar a usar este login e cobrar a sua organização Console). Vão só manchetes e preços, nunca saldo ou operação. Se o modelo de `GEMINI_MODEL` estiver lotado, o robô tenta os modelos flash-lite.
-- **Stop-Gain:** no Agressivo, se a IA apontar alta e o preço estiver acima do início, o robô propõe subir um degrau (no máximo uma proposta por dia). Só muda com aprovação.
+- **Stop-Gain:** no Agressivo, se a IA apontar alta, o preço estiver acima do início e o Ethereum confirmar (Fase 10), o robô propõe subir um degrau (no máximo uma proposta por dia). Só muda com aprovação.
 - **Economia:** manchetes de juros, inflação, Fed e ETF dos feeds de economia do Investing.
-- As chamadas às duas IAs foram testadas com respostas simuladas, não ao vivo.
+- O Gemini foi testado ao vivo (22/12/2026); o Haiku, só com respostas simuladas.
 
 **Calendário econômico:** eventos de alto impacto em dólar (Fed, inflação, emprego) da exportação semanal do Forex Factory, guardados por 12 h (1 h depois de uma falha). Se a fonte falhar, entra `backend/news/calendario_fixo.json`, que só tem as reuniões do Fed de 2027 (atualizar uma vez por ano). Os eventos das próximas 48 h vão para o relatório e para a página Cenário, no horário de Brasília. Limite: a fonte só publica a semana atual.
 
 ## Fase 10: Bitcoin x Ethereum
 `backend/analysis/correlacao.py` usa velas de 4 h dos dois pares: correlação dos retornos em 7, 30 e 90 dias e a razão ETH/BTC contra a média de 90 dias. A 1 desvio-padrão ou mais da média, aponta qual está barato e quanto renderia a troca ida e volta, já com 4 taxas de 0,10%, **se** a razão voltar à média. Aparece em Cenário, entra na pergunta à IA e no gatilho do Stop-Gain. Limites: o ETH é só lido (o robô não opera ETH) e o botão "Adicionar moeda" não foi feito.
+
+**Proteja o `.env`** (só o seu usuário do Mac lê): `chmod 600 .env`
+
+## Fase 11: Binance Testnet
+`backend/exchange/binance.py` é a corretora de testes (dinheiro fictício). O endereço da Testnet é fixo no código: não há caminho para a conta real.
+
+Como ligar:
+1. Entre em https://testnet.binance.vision, crie uma chave do tipo HMAC e coloque em `BINANCE_API_KEY` e `BINANCE_API_SECRET` no `.env`.
+2. Teste: `python scripts/testar_testnet.py` (lê taxa e saldo, cria e cancela uma ordem, faz uma compra e uma venda mínimas).
+3. Para o robô usar a Testnet, mude para `TRADING_MODE=testnet` e reinicie. Ele usa um banco separado (`assistente-testnet.db`).
+
+Como se protege: a cada 3 s pergunta à Binance o que executou; pedido sem resposta nunca é repetido (ele confere antes de criar outro); ordem do robô que ficou sem registro é cancelada; qualquer conta que não bate pausa o robô e avisa. A Testnet é zerada cerca de uma vez por mês: o robô pausa e avisa (ao ligar, se não havia ordem aberta) ([detalhe](docs/arquitetura/corretoras.md#reinício-mensal-da-testnet)).
+
+Diferenças da simulação: preço, velas e gráfico vêm da Testnet (mais instável que o mercado real); ao religar não há repasse das velas perdidas, só a conferência das ordens; a taxa lida da Testnet não é a da sua conta real.
+
+**Testado ao vivo (22/12/2026):** ordens limite e a mercado, grade com execuções parciais, Stop-Gain, Stop-Loss com venda, religar com ordens abertas (normal e à força, com uma compra executada enquanto estava desligado), pausar, retomar e parar tudo. A conta bateu com o robô.
+
+O teste ao vivo mostrou um erro quando compra e venda executavam no mesmo intervalo (o robô parava de criar ordens). Corrigido: cada par volta aos mesmos degraus. A correção foi testada ao vivo (2 compras e 1 venda com o robô desligado).
+
+**Não testado ao vivo:** o reinício mensal da Testnet, e a taxa: a Testnet cobra 0%, então os resultados nela parecem melhores que os reais e o desconto da taxa real não foi testado ao vivo. A taxa segue "na própria moeda" e será conferida na conta real na Fase 12.
+
+## Revisão de risco: Stop-Loss e SPQVJ
+Números com espaçamento de 1%.
+- **O Stop-Loss não vende.** Cancela as ordens, para e espera você. Enquanto você não decide, a queda continua valendo para o USDT e a moeda parados.
+- **O Stop-Loss depende do robô ligado.** Ele não é uma ordem guardada na Binance: com o PC desligado, dormindo ou sem internet, não há proteção. As ordens da grade já enviadas continuam na Binance e podem executar.
+- **SPQVJ não tem Stop-Loss nem Stop-Gain.** A proteção é a compra -2 (cerca de 2% abaixo): ao ser tocada, vira Conservador, cujo Stop-Loss fica cerca de 3,9% abaixo do novo preço. Numa queda contínua, o robô só para perto de 6% abaixo do início, depois de ter comprado na descida.
+- **Queda em salto** (o preço pula vários degraus) pode executar as compras antes de o robô reagir: ele conta essas execuções, mas não as evita.
+- Proteção que sobreviveria ao PC desligado (ordem stop na própria Binance) **não foi feita**; o plano exige sua aprovação antes.
+
+## Fica para a Fase 12
+Chave simulação/conta real com palavra de confirmação, limite de valor por operação e a taxa da conta real (inclusive desconto em BNB).
+
