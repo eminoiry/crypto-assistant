@@ -86,11 +86,7 @@ export default function Config({ config, aoMudar, avisar, tema, definirTema, ava
         </div>
         {/* No celular o seletor do menu lateral não aparece: fica aqui. */}
         <div className="so-estreito">
-          <p className="rotulo">Modo da tela</p>
-          <div role="radiogroup" aria-label="Modo da tela" className="seg">
-            <button role="radio" aria-checked={!avancado} onClick={() => setAvancado(false)}>Básico</button>
-            <button role="radio" aria-checked={avancado} onClick={() => setAvancado(true)}>Avançado</button>
-          </div>
+          <Chave rotulo="Modo avançado" descricao="Mostra Grade, Histórico, Cenário e mais detalhes." ligado={avancado} aoMudar={setAvancado} />
         </div>
       </section>
 

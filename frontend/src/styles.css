@@ -244,7 +244,7 @@ dialog { border: 0; border-radius: 24px; padding: 0; width: min(34rem, calc(100%
   .casca { padding-left: 0; }
   .lateral { z-index: 11; top: auto; bottom: 0; left: 0; right: 0; width: auto; height: auto; padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom)); flex-direction: row; gap: 0; }
   .marca, .lateral-pe { display: none; }
-  .so-estreito { display: grid; justify-items: start; gap: 0.5rem; margin-top: 1rem; }
+  .so-estreito { display: block; }
   .lateral ul { grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; gap: 0; }
   .lateral a { flex-direction: column; justify-content: center; gap: 0.1rem; min-height: 52px; padding: 0 0.25rem; font-size: 0.6875rem; text-align: center; position: relative; }
   .lateral a[aria-current='page'] { box-shadow: none; background: transparent; color: var(--acento); }

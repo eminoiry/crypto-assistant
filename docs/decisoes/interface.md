@@ -85,7 +85,7 @@
 
 ### D-039 · No celular, Básico/Avançado fica nos Ajustes · vigente
 
-- **Decisão:** Em tela estreita (abaixo de 60rem) a chave aparece em Ajustes, no cartão Aparência. No computador continua no pé do menu.
+- **Decisão:** Em tela estreita (abaixo de 60rem) aparece a chave liga/desliga "Modo avançado" em Ajustes, no cartão Aparência, com uma linha dizendo o que ela mostra. No computador continua no pé do menu.
 - **O convencional seria:** A chave junto do menu ou no topo.
 - **Por quê:** motivo não dito
 - **Onde:** frontend/src/Config.jsx; styles.css `.so-estreito`
