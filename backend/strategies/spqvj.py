@@ -32,7 +32,7 @@ class Spqvj(GridBase):
             return super()._montar_grade(q)
         self.sl, self.sg, self.q_compra = Decimal(0), SEM_LIMITE, q   # sem SL/SG neste modo
         for i in (1, 2):
-            self._colocar(-i, "BUY", q, False)
+            self._pendente(-i, "BUY", q)
 
     def _novo_inicio(self) -> None:
         self.troca_pendente = False
@@ -119,7 +119,7 @@ class Spqvj(GridBase):
         self.modo = "conservador"
         self.qtd_total, self.usdt_reservado, self.estado = plano, self.quote_robo, PARADO
         try:
-            self.iniciar(preco, reinicio=True)
+            self.iniciar(preco, reinicio=True, manter_parada=True)
         except ErroOrdem:                     # ex.: dados de mercado velhos: tenta de novo no próximo preço
             self.modo, self.estado = "spqvj", OPERANDO
             self.qtd_total, self.usdt_reservado = antes

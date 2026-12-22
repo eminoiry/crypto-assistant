@@ -208,7 +208,7 @@ def gravar_niveis(n: Niveis, con=Depends(banco)):
 
 @app.get("/cenario")
 def ver_cenario(con=Depends(banco)):
-    return {"relatorio": cenario.ultimo(con), "provedor": cenario.ajuste(con, "ia_provedor", "nenhum"),
+    return {"relatorio": cenario.ultimo(con), "provedor": cenario.provedor_escolhido(con),
             "telegram": cenario.ajuste(con, "cenario_telegram", "1") == "1", "tem_chave_gemini": bool(carregar().gemini_key)}
 
 
@@ -221,7 +221,7 @@ def pedir_cenario(con=Depends(banco)):
 
 
 class AjusteCenario(BaseModel):
-    provedor: Literal["gemini", "anthropic", "nenhum"] | None = None
+    provedor: Literal["gemini", "nenhum"] | None = None
     telegram: bool | None = None
 
 

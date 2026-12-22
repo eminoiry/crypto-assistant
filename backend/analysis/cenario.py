@@ -14,7 +14,7 @@ from backend.market import feed, indicators
 from backend.news import calendario, coleta
 from backend.strategies.grid_base import OPERANDO
 
-PROVEDORES = ("gemini", "anthropic", "nenhum")
+PROVEDORES = ("gemini", "nenhum")
 INTERVALO_MS = 4 * 3600 * 1000            # escolhido pelo usuário: a cada 4 horas
 NOVA_TENTATIVA_MS = 15 * 60 * 1000        # quando a IA falhou
 HORA_RESUMO = 8                           # primeiro relatório depois das 8h vai ao Telegram
@@ -33,6 +33,11 @@ def ajuste(con, chave: str, padrao: str) -> str:
 
 def gravar_ajuste(con, chave: str, valor: str) -> None:
     con.execute("INSERT OR REPLACE INTO settings VALUES (?,?)", (chave, valor))
+
+
+def provedor_escolhido(con) -> str:
+    p = ajuste(con, "ia_provedor", "nenhum")
+    return p if p in PROVEDORES else "nenhum"      # banco antigo pode ter "anthropic" (removido, D-038)
 
 
 def ultimo(con) -> dict | None:
@@ -127,10 +132,8 @@ def montar(provedor: str, cfg, agora_ms: int, baixar=feed.baixar_historico, clie
         try:
             if chamar_ia:
                 analise = chamar_ia(provedor, pergunta)
-            elif provedor == "gemini":
-                analise = ia.gemini(pergunta, cfg.gemini_key, cfg.gemini_model)
             else:
-                analise = ia.anthropic_haiku(pergunta)
+                analise = ia.gemini(pergunta, cfg.gemini_key, cfg.gemini_model)
             autor = provedor
         except ia.FalhaIA as e:
             aviso = str(e)
@@ -206,7 +209,7 @@ async def ciclo(robo, cfg, **injetar) -> None:
     if pedido:                                # baixa o pedido antes: falha não vira repetição sem fim
         gravar_ajuste(con, "cenario_pedido", "0")
         con.commit()
-    provedor = ajuste(con, "ia_provedor", "nenhum")
+    provedor = provedor_escolhido(con)
     partida = not getattr(robo, "cenario_visto", False)
     if pedido or precisa_gerar(con, provedor, agora_ms, partida):
         baixar_cal = injetar.pop("baixar_calendario", calendario.baixar)

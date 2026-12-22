@@ -319,12 +319,20 @@ class BinanceExchange(Exchange):
                 continue                          # confirma no próximo giro
             feito = D(info.get("executedQty") or "0") if info else D(0)
             if feito and (cid not in self._ordens or self._ordens[cid].executada < feito):
-                continue                          # os negócios ainda não chegaram: continua sem criar nada
+                if cid in self._ordens or not self._de_antes_deste_banco(info, feito):
+                    continue                      # os negócios ainda não chegaram: continua sem criar nada
+                self.problemas.append(f"Uma ordem antiga do robô, de antes deste banco, tinha executado {feito}. "
+                                      "Ela foi encerrada; confira o saldo da conta.")
             if not info and time.time() * 1000 - int(cid[len(PREFIXO):].split("-")[0], 16) < PRAZO_INCERTO_MS:
                 continue                          # "não existe" ainda não é definitivo: o pedido pode estar a caminho
             del self._incertas[cid]
         self._bloqueado, self._visto = bool(self._incertas), time.monotonic()
         self.conferido = True
+
+    def _de_antes_deste_banco(self, info: dict, feito: D) -> bool:
+        """Todos os negócios da ordem já eram anteriores ao ponto de onde este banco começou a ler: nunca vão chegar."""
+        t = self.api("GET", "/api/v3/myTrades", prazo=CURTO_S, symbol=self._r.simbolo, orderId=info["orderId"])
+        return sum((D(x["qty"]) for x in t), D(0)) >= feito and all(x["id"] <= self._ultimo_trade for x in t)
 
     def _conferir_reinicio_da_testnet(self):
         """A Testnet zera todo mês e a numeração dos negócios recomeça: sem isto, o robô ficaria cego."""

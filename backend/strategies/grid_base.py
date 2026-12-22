@@ -93,7 +93,7 @@ class GridBase:
         return _passo(bruto, self.r.passo_preco, ROUND_FLOOR if lado == "BUY" else ROUND_CEILING)
 
     # ---------- início / fim ----------
-    def iniciar(self, preco: Decimal, reinicio: bool = False) -> None:
+    def iniciar(self, preco: Decimal, reinicio: bool = False, manter_parada: bool = False) -> None:
         """Começa uma operação. Com reinicio=True mantém a carteira e o histórico acumulado (só zera a operação atual)."""
         if not self.dados_ok():
             raise ErroOrdem("Dados de mercado desatualizados: não dá para iniciar agora.")
@@ -117,7 +117,7 @@ class GridBase:
             raise ErroOrdem("O saldo de USDT da conta é menor que o valor reservado.")
         falta_base = max(q * self.passos - self.base_robo, Decimal(0)) if reinicio else Decimal(0)
         falta_quote = max(self.usdt_reservado - self.quote_robo, Decimal(0)) if reinicio else Decimal(0)
-        if reinicio and self.ex.sem_desfecho(self.simbolo):
+        if self.ex.sem_desfecho(self.simbolo):
             raise ErroOrdem("Ainda há ordem sem confirmação na corretora; tente de novo em instantes.")
         if reinicio:   # fecha a operação anterior dentro do acumulado
             self.hist["ciclos"] += self.ciclos
@@ -135,7 +135,12 @@ class GridBase:
         self.quote_robo += falta_quote
         self.quote_total0 += falta_quote
         # Moeda que o robô já tinha e esta operação não usa: fica parada, e "Vender" não mexe nela.
-        self.parada = self.base_robo - q * self.passos if reinicio else Decimal(0)
+        # Só o "Iniciar operação" do usuário define o que fica parado. No reinício (manter_parada), o que a grade nova
+        # não usar continua sendo moeda da operação: "Vender" vende.
+        if manter_parada:
+            self.parada = min(self.parada, self.base_robo)
+        else:
+            self.parada = self.base_robo - q * self.passos if reinicio else Decimal(0)
         if falta_base or falta_quote:
             self._evento("importante", "aporte", f"Capital colocado no robô: {_texto(falta_base)} {self.r.moeda_base} e "
                          f"{_texto(falta_quote)} {self.r.moeda_cotacao}. Não conta como lucro.")
@@ -147,6 +152,8 @@ class GridBase:
         self.estado = OPERANDO
         self._montar_grade(q)
         self._evento("informativo", "operacao_iniciada", f"{self.simbolo}: P0={self.p0}, SL={self.sl}, SG={self.sg}")
+        self._gravar()           # ANTES de enviar: se cair no meio, o robô volta e continua o início (D-035)
+        self._enviar_iniciais()
         self._gravar()
 
     def _expirar_proposta(self) -> None:
@@ -157,10 +164,20 @@ class GridBase:
         return self.passos
 
     def _montar_grade(self, q: Decimal) -> None:
-        """Gancho: cria as ordens iniciais (3 vendas + 3 compras)."""
+        """Gancho: marca as ordens iniciais como pendentes (3 vendas + 3 compras)."""
         for i in range(1, self.passos + 1):
-            self._colocar(i, "SELL", q, False)
-            self._colocar(-i, "BUY", q, False)
+            self._pendente(i, "SELL", q)
+            self._pendente(-i, "BUY", q)
+
+    def _pendente(self, k: int, lado: str, q: Decimal) -> None:
+        self.niveis[k].pend = {"lado": lado, "qtd": str(q), "ciclo": False}
+
+    def _enviar_iniciais(self) -> None:
+        for k in sorted(self.niveis, key=lambda k: (abs(k), -k)):      # de dentro para fora
+            n = self.niveis[k]
+            if p := n.pend:
+                n.pend = None      # assim _colocar avisa se a ordem for adiada
+                self._colocar(k, p["lado"], Decimal(p["qtd"]), p["ciclo"])
 
     def _extra(self) -> dict:
         """Gancho: estado próprio da estratégia para salvar."""
@@ -511,13 +528,13 @@ class GridBase:
                 self._evento("critico", "conversao_falhou", f"A venda do lucro não saiu: {e}")
 
     def opcao_vender_mesmo_assim(self) -> dict:
-        """Quando a conversão foi bloqueada: dá para vender o número positivo (limitado à moeda que o robô tem)?"""
+        """Quando a conversão foi bloqueada: dá para vender o número positivo (limitado à moeda desta operação)?"""
         b = (self.resultado_sg or {}).get("conversao_bloqueada")
         if self.estado != ENCERRADO_SG or not b:
             return {"viavel": False, "qtd": Decimal(0)}
         menor, maior = sorted((b["lucro_operacao"], b["lucro_total"]))
         positivo = menor if menor > 0 else maior      # os dois positivos (robô estava pausado): vende o menor
-        qtd = _passo(min(positivo, self.base_robo), self.r.passo_qtd, ROUND_FLOOR) if positivo > 0 else Decimal(0)
+        qtd = _passo(min(positivo, self._a_vender()), self.r.passo_qtd, ROUND_FLOOR) if positivo > 0 else Decimal(0)   # D-037
         return {"viavel": qtd >= self.r.qtd_minima, "qtd": qtd, **b}
 
     def vender_mesmo_assim(self, confirmado: bool = False) -> None:
@@ -621,7 +638,7 @@ class GridBase:
             antes = (self.qtd_total, self.usdt_reservado)
             self.qtd_total, self.usdt_reservado, self.estado = plano, self.quote_robo, PARADO
             try:
-                self.iniciar(preco, reinicio=True)
+                self.iniciar(preco, reinicio=True, manter_parada=True)
             except ErroOrdem:
                 self.qtd_total, self.usdt_reservado = antes   # não deu: continua esperando a decisão
                 self.estado = origem

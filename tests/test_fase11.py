@@ -45,7 +45,7 @@ class Falsa:
         if caminho == "/api/v3/openOrders":
             return [dict(o) for o in self.ordens.values() if o["status"] in ("NEW", "PARTIALLY_FILLED")]
         if caminho == "/api/v3/myTrades":
-            return [t for t in self.trades if t["id"] >= p.get("fromId", 0)]
+            return [t for t in self.trades if t["id"] >= p.get("fromId", 0) and p.get("orderId") in (None, t["orderId"])]
         if metodo == "POST":
             self.n += 1
             o = {"orderId": self.n, "clientOrderId": p["newClientOrderId"], "status": "NEW", "side": p["side"],

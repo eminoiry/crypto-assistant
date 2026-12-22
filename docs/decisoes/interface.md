@@ -82,3 +82,12 @@
 - **Onde:** frontend/src/format.js `dataHoraFuso`
 - **Não fazer:** Não mostrar horário sem fuso (houve reclamação de hora em UTC no Telegram).
 - **Origem:** 2026-12-22, Fase 9
+
+### D-039 · No celular, Básico/Avançado fica nos Ajustes · vigente
+
+- **Decisão:** Em tela estreita (abaixo de 60rem) a chave aparece em Ajustes, no cartão Aparência. No computador continua no pé do menu.
+- **O convencional seria:** A chave junto do menu ou no topo.
+- **Por quê:** motivo não dito
+- **Onde:** frontend/src/Config.jsx; styles.css `.so-estreito`
+- **Não fazer:** Não pôr a chave na barra de abas.
+- **Origem:** 2026-12-22, depois da Fase 11.1

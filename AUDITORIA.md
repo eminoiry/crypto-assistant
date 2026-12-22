@@ -6,7 +6,7 @@ Feita com o Opus e a skill de auditoria do ponytail, só lendo e testando (nada 
 
 ## Situação depois das correções (22/12/2026)
 
-**Os 22 itens foram corrigidos** (a reauditoria achou 2, 3, 9 e 14 ainda abertos em parte; ver abaixo). 329 testes passando (testes novos em `tests/test_auditoria.py`, incluindo varreduras que interrompem o robô nos pontos de gravação da grade e em cada chamada à Binance falsa, antes e depois do efeito).
+**Os 22 itens foram corrigidos** (a reauditoria achou 2, 3, 9 e 14 ainda abertos em parte; ver abaixo). 343 testes passando (testes novos em `tests/test_auditoria.py`, incluindo varreduras que interrompem o robô nos pontos de gravação da grade e em cada chamada à Binance falsa, antes e depois do efeito).
 
 - Item 3: por decisão do usuário, pedir mais do que o robô tem vira **aporte** (sai da conta, conta como capital, a tela avisa antes). "Vender" não mexe na moeda que sobrou de operações anteriores.
 - Itens 1 e 2: qualquer interrupção volta ao último estado salvo; ordem a mercado é anotada antes de enviar; "Vender" nunca é repetido sozinho.
@@ -52,15 +52,38 @@ Todos reproduzidos com a Binance falsa. Testes que continuam a operação depois
 
 Veredito final da reauditoria (Opus, 22/12/2026): **aprovado**.
 
+### Decididos depois do veredito (D-035 a D-037)
+
+| O que acontecia | Agora |
+|---|---|
+| Início interrompido desfazia a operação, mas a execução entrava na conta (saldo podia ficar negativo). | A operação é salva antes de enviar as ordens e o início continua. |
+| Ordem antiga de outro banco travava o robô sem aviso. | Encerrada com aviso. |
+| "Reiniciar" limitado pelo USDT marcava como parada a moeda da própria operação, e "Vender" não a vendia. | Só o "Iniciar operação" define o que fica parado. |
+| Na tela de início, a sugestão atrasada apagava o USDT digitado. | O valor digitado fica. |
+| "Vender mesmo assim" podia completar a venda com moeda parada. | Vende no máximo a moeda da operação (D-037). |
+
 ### Abertos
 
 | Achado | Prazo |
 |---|---|
-| Início interrompido (erro interno ou `kill -9`) com uma ordem já executada desfaz o início e o aporte, mas a execução entra na conta: a base ou o USDT do robô pode ficar negativo. Não duplica; o robô pausa e avisa. | **Antes da Fase 12** |
-| Ordem do robô parcial e aberta, de um banco apagado ou trocado, fica "a conferir" para sempre: o robô inicia sem criar ordens e sem avisar. Não move dinheiro. | Antes da Fase 12 |
+| Erro interno no meio do início responde "falhou", mas a operação fica salva e continua: a mensagem confunde. | Só mensagem |
+| Ordem antiga com negócios antes e depois do banco atual, executada na hora do cancelamento, pode continuar bloqueando. Nada é movido. | Janela mínima |
 | Ordem parcial cancelada na limpeza de órfãs pode ficar "ABERTA" no histórico; venda a mercado recuperada aparece como "grade". | Só visual |
 
 Funcionamento: [motor](docs/arquitetura/motor.md#stop-loss-e-stop-gain). Testes: fim de `tests/test_auditoria.py` (o padrão do Telegram e o banco do relatório não têm teste próprio).
+
+### Testes finais (22/12/2026, depois de D-035 e D-036)
+
+- **Testnet:** `kill -9` no meio do início, depois de 1 a 6 ordens na corretora. Conta, banco e execuções bateram (diferença zero). Quando uma ordem executou com o robô fora, ele religou pausado; "Retomar" completou a grade (6 de 6).
+- **Binance Testnet:** `myTrades` com `orderId` devolve só os negócios daquela ordem, como o D-036 precisa. O caso inteiro "ordem antiga de outro banco" não foi provocado ao vivo.
+- **Tela:** início com aporte, cancelar recompra, Carteira, Ajustes, Avisos, Histórico e Cenário a ~1024 px no tema escuro; Stop-Gain e "Vender mesmo assim" também no celular claro; Stop-Loss e "Reiniciar" no tablet claro. 1440×900 não foi conferido.
+- **IA:** o Gemini respondeu ao vivo.
+- **Telegram:** o aviso de teste chegou e o botão "Pausar robô" pausou o robô simulado (0 ordens abertas).
+- **Tela, segunda rodada:** 7 telas em 1440×900, 768×1024 e 390×844, claro e escuro, com movimento reduzido: sem rolagem lateral, texto cortado, animação longa ou erro no console. Só com teclado: iniciar, pausar, retomar, parar tudo e Esc, com foco visível.
+- **Corrigido nesta rodada:** o foco se perdia ao iniciar ou parar a operação; seletores e chaves tinham área de toque abaixo de 44 px.
+- **Haiku:** removido (D-038).
+- **Depois:** a chave Básico/Avançado passou a existir no celular (D-039) e a Grade sem ordens agora diz que está vazia; conferidos em 390, 768 e 1440 px.
+- **Não testado:** vários dias ligado; leitor de tela.
 
 ## Críticos
 | # | O que acontece | Onde | Correção |
@@ -103,7 +126,7 @@ Não foi achado vazamento de chave ou token.
 - `engine/runner.py` quase repete o `Robo`.
 - Juntar o tratamento repetido em `comandos.py`.
 
-## Não verificado
+## Não verificado (na auditoria original)
 Testnet, Telegram e IA ao vivo; a tela num navegador; `Grafico.jsx`, `styles.css` e DESIGN.md; alguns scripts de relatório; vulnerabilidades de dependências; uso por vários dias.
 
 ## Ordem sugerida

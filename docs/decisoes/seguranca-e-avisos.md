@@ -20,14 +20,23 @@
 - **Não fazer:** Não filtrar `alta_forte` por nível.
 - **Origem:** 2026-12-09/10, Fases 4 e 5
 
-### D-024 · Cenário por Gemini grátis ou Haiku, à escolha · vigente
+### D-024 · Cenário por Gemini grátis ou Haiku, à escolha · substituída por D-038
 
 - **Decisão:** Escolha em Ajustes. O padrão do app é sem IA (só regras).
 - **O convencional seria:** Um só provedor (o recomendado era o Sonnet, pago).
 - **Por quê:** motivo não dito (o usuário escreveu a própria opção)
-- **Onde:** backend/analysis/ia.py `gemini`, `anthropic_haiku`; backend/analysis/cenario.py
+- **Onde:** backend/analysis/ia.py `gemini`; backend/analysis/cenario.py
 - **Não fazer:** Não enviar saldo nem operação à IA: vão só manchetes, números de mercado e agenda (no plano grátis, o Google usa o que recebe).
 - **Origem:** 2026-12-21, Fase 9
+
+### D-038 · Só Sem IA ou Gemini · vigente
+
+- **Decisão:** A escolha em Ajustes tem só "Sem IA" (padrão) e "Gemini". O Haiku saiu.
+- **O convencional seria:** Manter um segundo provedor.
+- **Por quê:** "por enquanto pode remover (...) já está funcionando muito bem assim"
+- **Onde:** backend/analysis/ia.py, cenario.py `provedor_escolhido`; frontend/src/Config.jsx
+- **Não fazer:** Não trazer o Haiku de volta sem pedido. Não enviar saldo nem operação à IA.
+- **Origem:** 2026-12-22, depois da Fase 11.1
 
 ### D-025 · Cenário a cada 4 horas e botão que refaz tudo · vigente
 

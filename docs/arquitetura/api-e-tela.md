@@ -45,7 +45,7 @@ Voltar: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 | `ui.jsx` | `useConsulta`, `useRota` (hash), `useTema`, `useModo`, `Dialogo`, ícones. |
 | `format.js`, `eixo.js`, `nivel.js` | Formatação, escala do gráfico, preço dos cenários. |
 
-- Básico: Início, Carteira, Avisos, Ajustes. Avançado soma Grade, Histórico, Cenário.
+- Básico: Início, Carteira, Avisos, Ajustes. Avançado soma Grade, Histórico, Cenário. No celular a chave fica em Ajustes (D-039).
 - Números chegam como texto; a tela não calcula dinheiro.
 - Regras visuais: [DESIGN.md](../../DESIGN.md).
 
@@ -69,7 +69,7 @@ Voltar: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 ## Cenário (`backend/analysis/cenario.py` `ciclo`)
 
 - A cada 4 h, ao trocar de IA ou a pedido. IA que falhou: nova tentativa na partida e a cada 15 min; o relatório sai por regras.
-- Provedor `nenhum` (padrão), `gemini` ou `anthropic`.
+- Provedor `nenhum` (padrão) ou `gemini`.
 - Resumo diário após as 8h de Brasília (`resumo_diario`).
 
 ## Rodar e testar

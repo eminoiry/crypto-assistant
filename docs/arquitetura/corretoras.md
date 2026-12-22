@@ -63,6 +63,7 @@ Ordem a mercado: `GridBase._mercado` → `reservar_mercado` → salva → `ordem
 - A ordem a mercado sem confirmação lança `SemResposta` (a grade não a trata como recusa).
 - Cancelamento só vira `CANCELADA` quando os negócios lidos somam o `executedQty`.
 - Consultas feitas dentro do laço usam `CURTO_S`.
+- Ordem com execução cujos negócios são todos anteriores ao cursor (banco apagado ou trocado) nunca chegaria: `_de_antes_deste_banco` libera e avisa (D-036).
 - Execução parcial de ordem a mercado vira problema.
 
 ## Reinício mensal da Testnet

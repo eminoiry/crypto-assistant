@@ -23,6 +23,8 @@ TV box Armbian, Docker numa cópia (D-033). Sobreviveu a quedas de rede e reiní
 ## Fase 11.1 (auditoria e correções)
 Detalhe: [AUDITORIA.md](AUDITORIA.md). 3 críticos, 10 importantes, 9 menores, todos corrigidos; depois, mais uma rodada de achados. Contagem de testes: só lá.
 
+Depois do primeiro commit (12-22), a pedido do usuário: queda no meio do início, ordem de outro banco e moeda parada no "Vender mesmo assim" (D-035 a D-037); Haiku removido (D-038); chave Básico/Avançado no celular (D-039); e testes ao vivo na Testnet, no Gemini, no Telegram e na tela (movimento reduzido e teclado).
+
 ### Lições
 - Os testes não pegaram os críticos porque a Binance falsa tinha saldo fixo e nunca iniciava uma segunda operação de outro tamanho.
 - Não importar os [scripts](ARCHITECTURE.md#scripts-cuidado-alguns-agem-de-verdade) para checar erros (aconteceu: uma compra na Testnet e uma mensagem de TESTE no Telegram).
@@ -30,4 +32,4 @@ Detalhe: [AUDITORIA.md](AUDITORIA.md). 3 críticos, 10 importantes, 9 menores, t
 - Em etapas com skill de design, medir no navegador real; os testes não pegam sobreposição nem quebra de linha.
 
 ## Ainda não provado
-Uso por vários dias na Testnet, taxa real, reinício mensal da Testnet de verdade, dependências, modo real (não existe; Fase 12 não autorizada).
+Uso por vários dias na Testnet, leitor de tela, taxa real, reinício mensal da Testnet de verdade, dependências, modo real (não existe; Fase 12 não autorizada).

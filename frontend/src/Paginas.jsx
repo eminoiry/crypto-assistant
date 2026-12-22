@@ -130,12 +130,12 @@ export function Grade({ e, aoCancelarRecompra }) {
       </section>
       <section className="cartao" aria-labelledby="h-ord">
         <h2 id="h-ord">Ordens da grade</h2>
-        <table className="tabela">
+        {g.niveis.length === 0 ? <p className="vazio">Sem ordens abertas agora.</p> : <table className="tabela">
           <thead><tr><th scope="col">Lado</th><th scope="col">Preço</th><th scope="col">Quantidade</th><th scope="col">Situação</th></tr></thead>
           <tbody>{g.niveis.map((n) => (
             <tr key={n.degrau}><th scope="row">{n.lado === 'BUY' ? 'Compra' : 'Venda'}</th><td>{numero(n.preco, 2)}</td><td>{numero(n.quantidade, 6)}</td><td>{n.pendente ? 'Pendente' : 'Aberta'}</td></tr>
           ))}</tbody>
-        </table>
+        </table>}
         {g.recompra_limite && (
           <div className="aviso-faixa">Há uma ordem de recompra esperando no mercado.
             <div className="linha-btn" style={{ marginTop: '0.6rem' }}><button className="btn" onClick={aoCancelarRecompra}>Cancelar recompra</button></div>
@@ -146,7 +146,7 @@ export function Grade({ e, aoCancelarRecompra }) {
   )
 }
 
-const AUTOR = { gemini: 'Google Gemini', anthropic: 'Anthropic Haiku', regras: 'regras sobre o gráfico' }
+const AUTOR = { gemini: 'Google Gemini', regras: 'regras sobre o gráfico' }
 const NOME_ESTRATEGIA = { conservador: 'Conservador', agressivo: 'Agressivo', spqvj: 'SPQVJ' }
 const quemEscreveu = (r) => `Gerado em ${dataHora(r.gerado_ms)} por ${AUTOR[r.autor] ?? r.autor}.`
 

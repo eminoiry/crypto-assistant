@@ -71,13 +71,13 @@ Voltar: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 - Os dois, e `parar_tudo`, expiram a proposta de subir o SG (`_expirar_proposta`; só o `Agressivo` tem).
 - Decisões (`opcoes_decisao`, `decidir`): `manter`, `vender` (só após SL, `_a_vender`), `recomprar_mercado`, `recomprar_limite`, `reiniciar`.
 - Recompra usa só o USDT gerado pelas vendas (`quote_robo - quote_total0`).
-- `reiniciar` (e a volta automática do SPQVJ): quantidade por `_plano_reinicio`, que **não** usa a moeda parada; mantém o acumulado. O que a grade nova não usar também fica parado. Para usar essa moeda: "Iniciar operação".
+- `reiniciar` (e a volta automática do SPQVJ): quantidade por `_plano_reinicio`, que **não** usa a moeda parada; mantém o acumulado. O que a grade nova não usar continua sendo moeda da operação (`manter_parada`): só o "Iniciar operação" do usuário define o que fica parado.
 - Recompra a mercado é recusada com uma recompra limite aberta.
 
 ## Converter lucro
 
 - Chave `converter_lucro`, começa desligada.
-- Vende no SG só se o lucro da operação **e** o total forem positivos; no máximo o menor dos dois, sem passar de `_a_vender` (a moeda parada fica fora).
+- Vende no SG só se o lucro da operação **e** o total forem positivos; no máximo o menor dos dois, sem passar de `_a_vender` (a moeda parada fica fora). O "Vender mesmo assim" tem o mesmo limite (D-037).
 - Com a chave ligada, robô pausado também bloqueia (com ela desligada não há bloqueio nem oferta): `resultado_sg["conversao_bloqueada"]` guarda o motivo (`robô pausado` ou lucro não positivo).
 - Bloqueado: `opcao_vender_mesmo_assim` / `vender_mesmo_assim`, só a pedido do usuário, limitado a `base_robo`. Com os dois lucros positivos (bloqueio por pausa) oferece o menor; com um só, o positivo.
 - A oferta sai **antes** do envio da venda; só volta se a corretora recusar com clareza (`SemResposta` não a devolve).
@@ -88,7 +88,8 @@ Voltar: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 - Se pede mais que o robô tem, a diferença sai da conta, entra em `base_robo`/`quote_robo` e também em `base_total0`/`quote_total0`: não conta como lucro. Evento `aporte`. Prévia na tela: `leitura.aporte`.
 - A primeira operação não é aporte.
 - `parada`: moeda do robô que a operação não usa; "vender" após SL não a toca.
-- Com `reinicio=True`, `iniciar` recusa enquanto `ex.sem_desfecho` (ordem aberta ou pedido sem resposta).
+- `iniciar` recusa enquanto `ex.sem_desfecho` (ordem aberta ou pedido sem resposta).
+- `iniciar` salva a operação com os degraus pendentes **antes** de enviar (`_enviar_iniciais`): queda no meio continua o início (D-035). É a exceção a não salvar no meio de uma conta.
 - `_colocar` recusa venda acima de `_base_livre` (`base_robo` − `parada` − vendas abertas): última defesa contra venda em dobro.
 - Ordem redescoberta (`ex.tomar_recuperadas`): `processar` a registra e a religa ao degrau pendente de mesmo lado e preço; `_colocar` a adota em vez de criar outra.
 

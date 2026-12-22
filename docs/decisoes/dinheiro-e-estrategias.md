@@ -110,3 +110,30 @@
 - **Onde:** grid_base.py `iniciar` (`parada`), `_a_vender`; leitura.py `aporte`; frontend/src/Iniciar.jsx
 - **Não fazer:** Não contar aporte como lucro. Não aportar sem aviso na tela.
 - **Origem:** 2026-12-22, Fase 11.1
+
+### D-035 · Queda no meio do início: continuar o início · vigente
+
+- **Decisão:** Ao voltar, o robô cria as ordens que faltaram. Se alguma executou sem ele saber, conta, pausa e avisa.
+- **O convencional seria:** Desfazer o início (era o que acontecia, e o saldo podia ficar negativo).
+- **Por quê:** motivo não dito (opção recomendada; a outra era voltar pausado)
+- **Onde:** grid_base.py `iniciar`, `_enviar_iniciais`
+- **Não fazer:** Não enviar ordem antes de a operação estar salva.
+- **Origem:** 2026-12-22, depois da Fase 11.1
+
+### D-036 · Ordem antiga de outro banco: encerrar, avisar e liberar · vigente
+
+- **Decisão:** Ordem do robô com execução anterior ao banco atual: cancela o resto, avisa para conferir o saldo, pausa se houver operação e volta a funcionar.
+- **O convencional seria:** Não há (antes o robô ficava sem criar ordens e sem avisar).
+- **Por quê:** motivo não dito (opção recomendada)
+- **Onde:** binance.py `aplicar`, `_de_antes_deste_banco`
+- **Não fazer:** Não liberar por tempo ou número de tentativas: negócio apenas atrasado tem de continuar bloqueando.
+- **Origem:** 2026-12-22, depois da Fase 11.1
+
+### D-037 · "Vender mesmo assim" não mexe na moeda parada · vigente
+
+- **Decisão:** "Vender mesmo assim" vende no máximo o BTC da operação atual, mesmo que o lucro mostrado seja maior.
+- **O convencional seria:** Vender o lucro inteiro, de qualquer BTC que o robô tenha.
+- **Por quê:** motivo não dito (opção recomendada)
+- **Onde:** grid_base.py `opcao_vender_mesmo_assim`
+- **Não fazer:** Não completar a venda com moeda parada.
+- **Origem:** 2026-12-22, depois da Fase 11.1

@@ -27,7 +27,7 @@ Só o que foge do convencional ou define o robô. A palavra mais recente vence, 
 | D-021 | Vela mostra data e fuso | vigente | [interface](docs/decisoes/interface.md) |
 | D-022 | Telegram só avisa, com um botão: "Pausar robô" | vigente | [seguranca-e-avisos](docs/decisoes/seguranca-e-avisos.md) |
 | D-023 | Aviso de alta forte durante a operação, sempre no Telegram | vigente | [seguranca-e-avisos](docs/decisoes/seguranca-e-avisos.md) |
-| D-024 | Cenário por Gemini grátis ou Haiku, à escolha | vigente | [seguranca-e-avisos](docs/decisoes/seguranca-e-avisos.md) |
+| D-024 | Cenário por Gemini grátis ou Haiku, à escolha | substituída por D-038 | [seguranca-e-avisos](docs/decisoes/seguranca-e-avisos.md) |
 | D-025 | Cenário a cada 4 horas e botão que refaz tudo | vigente | [seguranca-e-avisos](docs/decisoes/seguranca-e-avisos.md) |
 | D-026 | Calendário: Forex Factory com lista fixa de reserva | vigente | [seguranca-e-avisos](docs/decisoes/seguranca-e-avisos.md) |
 | D-027 | Divisão de modelos e agentes | vigente | [processo](docs/decisoes/processo.md) |
@@ -38,6 +38,11 @@ Só o que foge do convencional ou define o robô. A palavra mais recente vence, 
 | D-032 | Simular dias com dados reais antes da Testnet | vigente | [processo](docs/decisoes/processo.md) |
 | D-033 | Docker só na cópia do servidor | vigente | [processo](docs/decisoes/processo.md) |
 | D-034 | Documentar para agentes e auditar antes do commit | vigente | [processo](docs/decisoes/processo.md) |
+| D-035 | Queda no meio do início: o robô continua o início ao voltar | vigente | [dinheiro-e-estrategias](docs/decisoes/dinheiro-e-estrategias.md) |
+| D-036 | Ordem antiga de outro banco: encerrar, avisar e liberar | vigente | [dinheiro-e-estrategias](docs/decisoes/dinheiro-e-estrategias.md) |
+| D-037 | "Vender mesmo assim" não mexe na moeda parada | vigente | [dinheiro-e-estrategias](docs/decisoes/dinheiro-e-estrategias.md) |
+| D-038 | Só Sem IA ou Gemini; Haiku removido por enquanto | vigente | [seguranca-e-avisos](docs/decisoes/seguranca-e-avisos.md) |
+| D-039 | No celular, Básico/Avançado fica nos Ajustes | vigente | [interface](docs/decisoes/interface.md) |
 
 ## Substituídas (não voltar)
 
@@ -45,6 +50,7 @@ Escolhas do usuário que mudaram:
 
 | Antes | Agora |
 |---|---|
+| Haiku como segunda opção de IA (D-024) | D-038 |
 | Número grande = "ganho sobre só segurar" (Fase 7) | D-016 |
 | Espaçamento 5% do plano | D-008 |
 | Experimento de 4 grades em paralelo (`compra_fixa_usdt`, 2026-12-11) | código apagado na 11.1; resultado no [histórico](HISTORY.md#simulação-no-servidor-12-10-a-12-14) |

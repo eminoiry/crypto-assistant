@@ -586,7 +586,7 @@ def test_reinicio_nao_usa_a_moeda_parada(real, via):
         robo.grid.salvar()
         cmd(robo, "decidir", {"opcao": "reiniciar"}, D(47000))
     assert robo.grid.estado == "OPERANDO" and robo.grid.operacao_id > 1
-    assert robo.grid.parada >= parada and robo.grid._a_vender() < D("0.05")
+    assert robo.grid.parada == parada and robo.grid._a_vender() < D("0.06")
 
 
 def test_ordem_a_mercado_que_chega_atrasada_nao_e_repetida(real, monkeypatch):
@@ -733,3 +733,163 @@ def test_stop_gain_automatico_nao_vende_a_moeda_parada(real):
     g.quote0 -= D(5000)
     g._stop_gain(D(52100))
     assert g.base_robo >= g.parada
+
+
+@pytest.mark.parametrize("primeira", [True, False], ids=["primeira", "segunda"])
+@pytest.mark.parametrize("executa", [True, False], ids=["executou", "so_criou"])
+def test_queda_no_meio_do_inicio_continua_o_inicio(real, monkeypatch, primeira, executa):
+    con, api, ex, robo = real
+    pedido = {"estrategia": "conservador", "espaco": "0.01", "qtd": "0.3", "usdt_reservado": "20000"}
+    for n in range(1, 7):                          # cai depois da n-ésima ordem criada
+        robo.parar_tudo()
+        if primeira:
+            robo.grid = None
+            con.execute("DELETE FROM bot_state")
+            con.commit()
+        original, conta = Real.__call__, [0]
+
+        def f(self, metodo, caminho, *a, **k):
+            r = original(self, metodo, caminho, *a, **k)
+            if metodo == "POST":
+                conta[0] += 1
+                if conta[0] == n:
+                    if executa:
+                        self.executar(k["newClientOrderId"])
+                    raise Queda()
+            return r
+        monkeypatch.setattr(Real, "__call__", f)
+        with pytest.raises(Queda), robo.atomico():      # o mesmo invólucro dos comandos
+            robo.iniciar(pedido)
+        monkeypatch.undo()
+        monkeypatch.setattr(binance, "PRAZO_INCERTO_MS", 0)
+        assert robo.grid.estado == "OPERANDO"
+        for _ in range(3):
+            rodar(robo)
+        if robo.grid.pausado:
+            cmd(robo, "retomar")
+        for _ in range(3):
+            robo.grid.tick(D(50000))
+            rodar(robo)
+        g = robo.grid
+        assert g.base_robo >= g.parada >= 0 and g.quote_robo >= 0
+        assert g.invariante_ok(), {k: (v.lado, v.pend) for k, v in g.niveis.items()}
+        confere(api, robo)
+        con, api, ex, robo = _novo(con)
+
+
+def test_ordem_antiga_de_outro_banco_avisa_e_libera(real):
+    con, api, ex, robo = real
+    robo.parar_tudo()
+    api("POST", "/api/v3/order", newClientOrderId="ca-1-9", side="SELL", type="LIMIT_MAKER", quantity="0.1", price="50500")
+    api.executar("ca-1-9", qtd="0.04")
+    robo.corretora._ultimo_trade = api.trades[-1]["id"]        # o banco atual começou a ler depois desse negócio
+    for _ in range(3):
+        rodar(robo)
+    assert api.ordens["ca-1-9"]["status"] == "CANCELED" and not robo.corretora.sem_desfecho("BTCUSDT")
+    assert "antiga" in avisos(con, "corretora_divergente")[-1]
+
+
+def test_ordem_a_mercado_com_negocio_muito_atrasado_continua_bloqueada(real):
+    con, api, ex, robo = real
+    robo.grid._stop_loss(D(47000))
+    robo.grid.salvar()
+    api.falhar[("POST", "/api/v3/order")] = "depois"
+    cmd(robo, "decidir", {"opcao": "vender"}, D(47000))
+    escondido = api.trades.pop()
+    for _ in range(8):
+        rodar(robo)
+    cmd(robo, "decidir", {"opcao": "vender"}, D(47000))
+    assert len(a_mercado(api)) == 1 and robo.corretora.sem_desfecho("BTCUSDT")
+    api.trades.append(escondido)
+    confere(api, robo)
+    assert robo.grid.base_robo == 0
+
+
+def test_reiniciar_nao_transforma_moeda_da_operacao_em_parada(real):
+    """Depois do SL o robô está cheio de moeda que ELE comprou: ela continua sendo da operação."""
+    con, api, ex, robo = real
+    for c in api.abertas("BUY"):
+        api.executar(c)
+    rodar(robo)
+    robo.grid._stop_loss(D(47000))
+    robo.grid.salvar()
+    assert robo.grid.parada == 0
+    assert cmd(robo, "decidir", {"opcao": "reiniciar"}, D(47000)) == "ok" or robo.grid.estado == "OPERANDO"
+    assert robo.grid.parada == 0
+    robo.grid._stop_loss(D(40000))
+    robo.grid.salvar()
+    cmd(robo, "decidir", {"opcao": "vender"}, D(40000))
+    for _ in range(3):
+        rodar(robo)
+    assert robo.grid.base_robo < D("0.00002")
+
+
+@pytest.mark.parametrize("executa", [True, False], ids=["executou", "so_criou"])
+@pytest.mark.parametrize("via", ["inicio", "troca"])
+def test_queda_no_meio_do_inicio_do_spqvj(real, monkeypatch, via, executa):
+    """O SPQVJ monta a própria grade (e a troca para Conservador monta outra): as duas salvam antes de enviar."""
+    con, api, ex, robo = real
+    pedido = {"estrategia": "spqvj", "espaco": "0.01", "qtd": "0.3", "usdt_reservado": "20000"}
+    for n in range(1, 3 if via == "inicio" else 7):
+        robo.parar_tudo()
+        preco = D(50000)
+        if via == "troca":
+            assert robo.iniciar(pedido) == "ok"
+            preco = D(48900)
+        original, conta = Real.__call__, [0]
+
+        def f(self, metodo, caminho, *a, **k):
+            r = original(self, metodo, caminho, *a, **k)
+            if metodo == "POST":
+                conta[0] += 1
+                if conta[0] == n:
+                    if executa:
+                        self.executar(k["newClientOrderId"])
+                    raise Queda()
+            return r
+        monkeypatch.setattr(Real, "__call__", f)
+        with pytest.raises(Queda), robo.atomico():
+            robo.iniciar(pedido) if via == "inicio" else robo.grid.tick(preco)
+        monkeypatch.undo()
+        monkeypatch.setattr(binance, "PRAZO_INCERTO_MS", 0)
+        for _ in range(4):
+            rodar(robo)
+        if robo.grid.pausado:
+            cmd(robo, "retomar", preco=preco)
+        for _ in range(3):
+            robo.grid.tick(preco)
+            rodar(robo)
+        g = robo.grid
+        confere(api, robo)
+        assert g.estado == "OPERANDO" and g.base_robo >= g.parada >= 0 and g.quote_robo >= 0 and g.invariante_ok()
+        con, api, ex, robo = _novo(con)
+
+
+def test_primeira_operacao_espera_pedido_sem_resposta(real):
+    con, api, ex, robo = real
+    robo.parar_tudo()
+    robo.grid = None
+    robo.corretora._incertas["ca-1-0"] = "limite"
+    pedido = {"estrategia": "conservador", "espaco": "0.01", "qtd": "0.3", "usdt_reservado": "20000"}
+    assert "sem confirmação" in robo.iniciar(pedido)
+
+
+def test_vender_mesmo_assim_nao_toca_na_moeda_parada(real):
+    """D-037: mesmo que o lucro seja maior, vende no máximo a moeda desta operação."""
+    con, api, ex, robo = real
+    g = robo.grid
+    from backend.strategies.grid_base import ENCERRADO_SG
+    g.estado, g.base_robo, g.parada = ENCERRADO_SG, D("0.5"), D("0.499")
+    g.resultado_sg = {"conversao_bloqueada": {"lucro_operacao": D("0.01"), "lucro_total": D("0.01")}}
+    assert g.opcao_vender_mesmo_assim()["qtd"] == D("0.001")
+    g.parada = D("0.5")
+    assert not g.opcao_vender_mesmo_assim()["viavel"]
+
+
+def test_escolha_antiga_do_haiku_vira_sem_ia(tmp_path):
+    from backend.analysis import cenario as cen
+    from backend.db import database
+    con = database.conectar(str(tmp_path / "a.db"))
+    database.iniciar(con)
+    cen.gravar_ajuste(con, "ia_provedor", "anthropic")
+    assert cen.provedor_escolhido(con) == "nenhum"

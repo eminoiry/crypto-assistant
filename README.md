@@ -105,10 +105,10 @@ Para alta constante. `backend/strategies/spqvj.py`:
 ## Fase 9: notícias e cenários
 A cada 4 horas o robô junta velas de 4 h e manchetes (RSS do Investing.com; Cointelegraph Brasil se falhar) e grava um relatório com cenários "se X, então Y". O resumo de 3 linhas aparece no Início (nos dois modos), o completo em Cenário (Avançado) e, uma vez por dia depois das 8h, no Telegram.
 
-- **Quem analisa** (Ajustes): Sem IA (padrão, só regras sobre o gráfico), Gemini (`GEMINI_API_KEY`; no plano gratuito o Google usa o que recebe) ou Anthropic Haiku (`ant auth login` ou `ANTHROPIC_API_KEY`; CLI `ant`: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart. Se o Claude Code avisar que o `/login` dele está expirando, rode `/login` antes, ou ele pode passar a usar este login e cobrar a sua organização Console). Vão só manchetes e preços, nunca saldo ou operação. Se o modelo de `GEMINI_MODEL` estiver lotado, o robô tenta os modelos flash-lite.
+- **Quem analisa** (Ajustes): Sem IA (padrão, só regras sobre o gráfico) ou Gemini (`GEMINI_API_KEY`; no plano gratuito o Google usa o que recebe). Vão só manchetes e preços, nunca saldo ou operação. Se o modelo de `GEMINI_MODEL` estiver lotado, o robô tenta os modelos flash-lite.
 - **Stop-Gain:** no Agressivo, se a IA apontar alta, o preço estiver acima do início e o Ethereum confirmar (Fase 10), o robô propõe subir um degrau (no máximo uma proposta por dia). Só muda com aprovação.
 - **Economia:** manchetes de juros, inflação, Fed e ETF dos feeds de economia do Investing.
-- O Gemini foi testado ao vivo (22/12/2026); o Haiku, só com respostas simuladas.
+- O Gemini foi testado ao vivo (22/12/2026).
 
 **Calendário econômico:** eventos de alto impacto em dólar (Fed, inflação, emprego) da exportação semanal do Forex Factory, guardados por 12 h (1 h depois de uma falha). Se a fonte falhar, entra `backend/news/calendario_fixo.json`, que só tem as reuniões do Fed de 2027 (atualizar uma vez por ano). Os eventos das próximas 48 h vão para o relatório e para a página Cenário, no horário de Brasília. Limite: a fonte só publica a semana atual.
 

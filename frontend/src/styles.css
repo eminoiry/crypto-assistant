@@ -237,11 +237,14 @@ dialog { border: 0; border-radius: 24px; padding: 0; width: min(34rem, calc(100%
 @keyframes entra-lado { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
 @keyframes aparece { from { opacity: 0; } to { opacity: 1; } }
 
+.so-estreito { display: none; }
+
 /* Celular e janelas estreitas: o menu vira barra de abas embaixo */
 @media (max-width: 60rem) {
   .casca { padding-left: 0; }
   .lateral { z-index: 11; top: auto; bottom: 0; left: 0; right: 0; width: auto; height: auto; padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom)); flex-direction: row; gap: 0; }
   .marca, .lateral-pe { display: none; }
+  .so-estreito { display: grid; justify-items: start; gap: 0.5rem; margin-top: 1rem; }
   .lateral ul { grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; gap: 0; }
   .lateral a { flex-direction: column; justify-content: center; gap: 0.1rem; min-height: 52px; padding: 0 0.25rem; font-size: 0.6875rem; text-align: center; position: relative; }
   .lateral a[aria-current='page'] { box-shadow: none; background: transparent; color: var(--acento); }
@@ -353,6 +356,9 @@ button.pilula { border: 0; cursor: pointer; transition: background var(--dur-mic
 .seg:has(> :nth-child(3)) { --n: 3; } .seg:has(> :nth-child(4)) { --n: 4; } .seg:has(> :nth-child(5)) { --n: 5; } .seg:has(> :nth-child(6)) { --n: 6; }
 .seg:has(> :nth-child(2)[aria-checked='true']) { --i: 1; } .seg:has(> :nth-child(3)[aria-checked='true']) { --i: 2; } .seg:has(> :nth-child(4)[aria-checked='true']) { --i: 3; } .seg:has(> :nth-child(5)[aria-checked='true']) { --i: 4; } .seg:has(> :nth-child(6)[aria-checked='true']) { --i: 5; }
 .seg button { position: relative; }
+/* Alvo de toque de 44 px sem mudar o desenho (o botão tem 36 px; a chave, 32 px). */
+.seg button::after { content: ''; position: absolute; inset: -4px -1px; }
+.chave button::before { content: ''; position: absolute; inset: -6px 0; }
 .seg button[aria-checked='true'] { color: var(--texto); }
 
 /* Reações: o toque responde na hora (active); o hover só existe onde há mouse, para não ficar preso no toque */

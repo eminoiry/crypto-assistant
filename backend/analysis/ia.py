@@ -1,4 +1,4 @@
-"""Quem escreve os cenários: Google Gemini ou Anthropic (Haiku). Recebe SÓ manchetes públicas e números das velas.
+"""Quem escreve os cenários: Google Gemini. Recebe SÓ manchetes públicas e números das velas.
 Qualquer falha levanta FalhaIA com um motivo curto, sem texto do erro (que poderia carregar segredo)."""
 import json
 import re
@@ -7,7 +7,6 @@ import httpx
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 GEMINI_RESERVAS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")   # principal lotado (503) ou sem cota (429)
-HAIKU = "claude-haiku-5-5"
 ESTRATEGIAS = ("conservador", "agressivo", "spqvj")
 VIESES = ("alta", "baixa", "lateral")
 
@@ -89,21 +88,3 @@ def gemini(pergunta: str, chave: str, modelo: str, cliente=httpx) -> dict:
     except (ValueError, KeyError, TypeError, AttributeError):
         pass
     raise FalhaIA("resposta do Gemini em formato inesperado")
-
-
-def anthropic_haiku(pergunta: str, cliente=None) -> dict:
-    try:
-        if cliente is None:
-            import anthropic
-            cliente = anthropic.Anthropic(timeout=60)      # usa ANTHROPIC_API_KEY ou o login `ant`
-        r = cliente.messages.create(
-            model=HAIKU, max_tokens=4000, system=INSTRUCOES,
-            output_config={"effort": "low", "format": {"type": "json_schema", "schema": ESQUEMA}},
-            messages=[{"role": "user", "content": pergunta}])
-        if r.stop_reason != "end_turn":
-            raise FalhaIA(f"o Haiku não concluiu ({r.stop_reason})")
-        return validar(json.loads(next(b.text for b in r.content if b.type == "text")))
-    except FalhaIA:
-        raise
-    except Exception as e:                       # noqa: BLE001 - sem credencial, sem saldo, fora do ar
-        raise FalhaIA(f"Anthropic indisponível ({type(e).__name__}); confira a chave no .env")

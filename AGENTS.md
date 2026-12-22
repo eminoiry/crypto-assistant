@@ -51,7 +51,7 @@ cd frontend && npm run build         # monta a tela em frontend/dist
 
 | Pergunta | Arquivo |
 |---|---|
-| O que o usuário decidiu? Posso mudar isto? | [DECISIONS.md](DECISIONS.md) (tabela D-001 a D-034) |
+| O que o usuário decidiu? Posso mudar isto? | [DECISIONS.md](DECISIONS.md) (tabela D-001 a D-039) |
 | Decisões de dinheiro, grade, stops, pausa, aporte | [dinheiro-e-estrategias](docs/decisoes/dinheiro-e-estrategias.md) |
 | Decisões de tela, gráfico, toasts | [interface](docs/decisoes/interface.md) |
 | Decisões de Telegram, IA, notícias, calendário | [seguranca-e-avisos](docs/decisoes/seguranca-e-avisos.md) |

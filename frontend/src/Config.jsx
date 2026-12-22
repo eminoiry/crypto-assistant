@@ -7,15 +7,14 @@ const NIVEIS = [
   ['importante', 'Importante', 'Decisões que esperam por você.'],
   ['informativo', 'Informativo', 'Ordens executadas e resumos.'],
 ]
-const IAS = [['nenhum', 'Sem IA'], ['gemini', 'Gemini'], ['anthropic', 'Haiku']]
+const IAS = [['nenhum', 'Sem IA'], ['gemini', 'Gemini']]
 const AJUDA_IA = {
   nenhum: 'Cenários calculados só pelo gráfico. Nada é enviado a ninguém.',
   gemini: 'Plano gratuito do Google. Atenção: o Google usa o que é enviado para melhorar os produtos dele. Vão só manchetes públicas e preços, nunca seu saldo ou sua operação.',
-  anthropic: 'Pago, centavos de dólar por mês. Vão só manchetes públicas e preços, nunca seu saldo ou sua operação.',
 }
 const TEMAS = [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']]
 
-export default function Config({ config, aoMudar, avisar, tema, definirTema }) {
+export default function Config({ config, aoMudar, avisar, tema, definirTema, avancado, setAvancado }) {
   const [niveis, setNiveis] = useState(config.telegram_niveis)
   useEffect(() => setNiveis(config.telegram_niveis), [config.telegram_niveis])
   const { dados: cen, atualizar: atualizarCen } = useConsulta('/cenario', 30000)
@@ -76,7 +75,6 @@ export default function Config({ config, aoMudar, avisar, tema, definirTema }) {
           </div>
           <p className="ajuda">{AJUDA_IA[cen.provedor]}</p>
           {cen.provedor === 'gemini' && !cen.tem_chave_gemini && <p className="aviso-faixa">Falta a chave: crie em <b>aistudio.google.com</b>, coloque em <code>GEMINI_API_KEY</code> no arquivo <code>.env</code> e reinicie o robô.</p>}
-          {cen.provedor === 'anthropic' && <p className="ajuda">Precisa de <code>ANTHROPIC_API_KEY</code> no <code>.env</code> ou do login da Anthropic (passo a passo no README).</p>}
           <Chave rotulo="Resumo diário no Telegram" descricao="As 3 linhas do cenário, uma vez por dia, depois das 8h." ligado={cen.telegram} aoMudar={(v) => gravarCenario({ telegram: v }, v ? 'Resumo diário ligado.' : 'Resumo diário desligado.')} />
         </section>
       )}
@@ -85,6 +83,14 @@ export default function Config({ config, aoMudar, avisar, tema, definirTema }) {
         <h2 id="h-ap">Aparência</h2>
         <div role="radiogroup" aria-label="Tema" className="seg">
           {TEMAS.map(([id, nome]) => <button key={id} role="radio" aria-checked={tema === id} onClick={() => definirTema(id)}>{nome}</button>)}
+        </div>
+        {/* No celular o seletor do menu lateral não aparece: fica aqui. */}
+        <div className="so-estreito">
+          <p className="rotulo">Modo da tela</p>
+          <div role="radiogroup" aria-label="Modo da tela" className="seg">
+            <button role="radio" aria-checked={!avancado} onClick={() => setAvancado(false)}>Básico</button>
+            <button role="radio" aria-checked={avancado} onClick={() => setAvancado(true)}>Avançado</button>
+          </div>
         </div>
       </section>
 

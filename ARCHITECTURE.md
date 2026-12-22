@@ -31,7 +31,7 @@ A API só lê o banco e insere pedidos. Só o motor altera o robô.
 | `backend/api/` | `main.py` (rotas), `leitura.py` (`/estado`, histórico, curva), `grafico.py` (velas e indicadores). |
 | `backend/portfolio/painel.py` | Painel de carteira, curva de ganho, pior queda. |
 | `backend/notifications/` | `central.py` (roteia avisos), `telegram.py` (envio e botão Pausar). |
-| `backend/analysis/` | `cenario.py` (relatório, proposta de SG), `ia.py` (Gemini/Haiku), `correlacao.py` (BTC x ETH). |
+| `backend/analysis/` | `cenario.py` (relatório, proposta de SG), `ia.py` (Gemini), `correlacao.py` (BTC x ETH). |
 | `backend/news/` | RSS (`coleta.py`, `sources/`) e calendário (`calendario.py`, `calendario_fixo.json`). |
 | `frontend/src/` | Tela React. |
 | `tests/` | pytest. `conftest.py` força `paper` e esvazia as chaves da Binance (não as do Telegram). |

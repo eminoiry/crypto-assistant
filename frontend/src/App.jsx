@@ -27,6 +27,17 @@ export default function App() {
 
   useEffect(() => { if (caminho !== rota.caminho) ir(caminho) }, [caminho, rota.caminho])
 
+  // Teclado: quando o botão focado some (operação iniciou ou parou), o foco vai para o conteúdo, não para o começo da página.
+  const usouFoco = useRef(false)
+  useEffect(() => {
+    const marcar = () => { usouFoco.current = true }
+    addEventListener('focusin', marcar)
+    return () => removeEventListener('focusin', marcar)
+  }, [])
+  useEffect(() => {
+    if (usouFoco.current && document.activeElement === document.body) document.getElementById('conteudo')?.focus({ preventScroll: true })
+  }, [e?.grade?.estado, e?.decisao?.opcoes?.length])
+
   async function executar(tipo, dados, operacao, evento_id, ok = 'Pronto.') {
     setOcupado(true)
     const r = await enviarComando(tipo, { dados, operacao, evento_id })
@@ -114,7 +125,7 @@ export default function App() {
           {caminho === '/grade' && <Grade e={e} aoCancelarRecompra={() => confirmar({ titulo: 'Cancelar a recompra?', texto: 'A ordem que espera no mercado será cancelada.', rotulo: 'Cancelar recompra', acao: () => executar('cancelar_recompra', {}, g.operacao_id, null, 'Recompra cancelada.') })} />}
           {caminho === '/historico' && <Historico lado={rota.params.lado} aoMudarLado={(l) => ir('/historico', l ? { lado: l } : {})} />}
           {caminho === '/cenario' && <Cenario />}
-          {caminho === '/config' && <Config config={e.config} aoMudar={atualizar} avisar={setToast} tema={tema} definirTema={definirTema} />}
+          {caminho === '/config' && <Config config={e.config} aoMudar={atualizar} avisar={setToast} tema={tema} definirTema={definirTema} avancado={avancado} setAvancado={setAvancado} />}
         </main>
       </div>
 
