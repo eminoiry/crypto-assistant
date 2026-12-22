@@ -12,7 +12,8 @@ Regras fixas. Cada tela nova é revisada contra elas e testada no navegador (Pla
 
 ## Estrutura da tela (revisada na Fase 8)
 - **Menu lateral** (computador) que vira **barra de abas embaixo** (celular, abaixo de 60rem). Básico: Início, Carteira, Avisos, Ajustes. Avançado destrava Grade e Cenário (entram com uma animação curta). A chave Básico/Avançado fica no pé do menu e vale para o gráfico também.
-- **Início** (computador): gráfico grande à esquerda; à direita o resultado, a proteção (barra entre Stop-Loss e Stop-Gain) e as próximas ordens; embaixo carteira e últimos avisos. No celular tudo empilha, gráfico primeiro. Pesquisa de referência: plataformas de grid bot mostram lucro realizado, ordens abertas com distância, faixa de proteção, histórico de execuções e risco.
+- **Início** (computador): à esquerda o mercado e o que o robô faz (gráfico, próximas ordens, cenário do dia, curva do ganho); à direita o dinheiro (saldo total, proteção, risco em lista, carteira). As duas colunas terminam alinhadas. Sem operação, o cenário do dia fica à direita. Em coluna única: saldo, gráfico, proteção, ordens, cenário, risco, curva, carteira. Não há cartão de avisos: eles chegam por toast e ficam na página Avisos.
+- **Toasts de aviso** (`toasts.js`): computador no canto inferior direito, acima das ações; janela estreita ou toque, no topo. Comum sai em 10 s, crítico em 60 s, erro (sem dados de mercado, erro interno, comando que falhou) só quando fechado ou aberto. No máximo 5: o novo entra na ponta e empurra os outros; sai o mais antigo que não seja erro. O tempo pausa com o mouse em cima e com a aba escondida. Mouse: o cartão cresce e mostra o atalho e o X; toque: só a setinha, e tocar abre os Avisos. Arrastar para a direita remove. Movimento em mola, interrompível, só `transform`/`opacity`.
 - **Ganho em duas partes que somam o total:** "em moeda" (quantidade a mais de Bitcoin) e "em USDT, contado em moeda" (USDT a mais, ao preço atual).
 - **Avançado soma:** página Histórico (execuções com hora, lado, preço, quantidade, valor e taxa), Risco e exposição, Curva do ganho (uma amostra por minuto), Grade e Cenário, e a janela de estado do robô ao clicar em "Robô ativo".
 - Ação principal (Pausar/Retomar/Iniciar) e "Parar tudo" ficam sempre embaixo, no mesmo lugar, em todas as páginas.
@@ -20,7 +21,7 @@ Regras fixas. Cada tela nova é revisada contra elas e testada no navegador (Pla
 - Estado vive no endereço (`#/rota?i=1h`): voltar, recarregar e favoritos funcionam. Tema, modo e intervalo ficam salvos.
 
 ## Gráfico (assinatura do app)
-- Velas minimalistas em SVG próprio, sem biblioteca: grade fina de 4 linhas, preço à direita, etiqueta do último preço, dica com abertura/máxima/mínima/fechamento ao passar o ponteiro. Dados reais da Binance (via `/velas`); nunca inventados.
+- Velas minimalistas em SVG próprio, sem biblioteca: grade fina com 3 a 5 linhas em preços redondos, rótulos de linha à esquerda por cima das velas, sem se sobrepor, preço à direita, etiqueta do último preço, dica com abertura/máxima/mínima/fechamento ao passar o ponteiro. Dados reais da Binance (via `/velas`); nunca inventados.
 - **Básico:** só velas, 15 min, últimas 24 h. **Avançado:** intervalos 1m 5m 15m 1h 4h 1d; camadas opcionais Bollinger (20, 2), suportes e resistências (topos e fundos próximos do preço) e "Minha grade" (início, Stop-Loss, Stop-Gain e ordens). Indicadores calculados no backend com Decimal; a tela só desenha.
 - Cor de vela alta/baixa usa os mesmos verde e vermelho de ganho/perda; o sinal sempre vai também em texto. Animações com propósito: última vela e camadas entram com fade curto, a etiqueta do preço desliza (`transform`), troca de página faz fade de 220 ms.
 
@@ -52,3 +53,12 @@ Vale para todo CSS do app (conferido com `sloplint --scope app`, que deve voltar
 Nota: partes da skill `design-taste-frontend` e do Hallmark pensadas para sites de marketing (heróis, uma seção por tela, limite de palavras, efeitos) não se aplicam; vale a disciplina de sistema único e o piso acima.
 
 Nota anterior: partes da skill `design-taste-frontend` pensadas para sites de marketing (heróis, uma seção por tela, efeitos) não se aplicam a um painel de uso diário; vale dela só a disciplina de sistema único (um estilo de botão, de cartão, de raio) e de verificar em navegador real.
+
+## Reações e movimento
+
+- Todo controle responde ao pressionar (`scale` 0.97); o hover só existe em `(hover: hover)`. Botão desativado não reage.
+- Controles segmentados têm um só indicador deslizante (até 6 opções).
+- Diálogo e painel do robô entram e saem pelo mesmo caminho e podem ser interrompidos. Com "reduzir movimento", só opacidade.
+- Avisos: "Marcar todos como lidos" no cabeçalho, só quando há não lidos; marca até o último aviso mostrado.
+- **Cenário**: computador, à esquerda o resumo e "Se acontecer", à direita a estratégia (primeiro) e a agenda; embaixo, notícias e economia. Celular: estratégia, resumo, se acontecer, agenda, notícias. A primeira frase do resumo é a manchete. Sem cartão dentro de cartão.
+- **Histórico** em tela estreita: cada execução vira um bloco com rótulo e valor; nunca rolagem lateral.

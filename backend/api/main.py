@@ -9,6 +9,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
+from backend.analysis import cenario
 from backend.config import carregar
 from backend.db import database
 from backend.engine import comandos
@@ -43,6 +44,16 @@ def carteira(con=Depends(banco)):
 @app.get("/notificacoes")
 def notificacoes(nao_lidas: bool = False, con=Depends(banco)):
     return central.listar(con, so_nao_lidas=nao_lidas)
+
+
+class LidasAte(BaseModel):
+    ate: int = Field(ge=1)
+
+
+@app.post("/notificacoes/lidas")
+def lidas(corpo: LidasAte, con=Depends(banco)):
+    central.marcar_todas_lidas(con, corpo.ate)
+    return {"ok": True}
 
 
 @app.post("/notificacoes/{evento_id}/lida")
@@ -166,6 +177,35 @@ def gravar_niveis(n: Niveis, con=Depends(banco)):
     except ValueError as e:
         raise HTTPException(422, str(e))
     return {"niveis": n.niveis}
+
+
+@app.get("/cenario")
+def ver_cenario(con=Depends(banco)):
+    return {"relatorio": cenario.ultimo(con), "provedor": cenario.ajuste(con, "ia_provedor", "nenhum"),
+            "telegram": cenario.ajuste(con, "cenario_telegram", "1") == "1", "tem_chave_gemini": bool(carregar().gemini_key)}
+
+
+@app.post("/cenario/atualizar")
+def pedir_cenario(con=Depends(banco)):
+    """Só anota o pedido: quem busca as notícias e chama a IA é o robô."""
+    cenario.gravar_ajuste(con, "cenario_pedido", "1")
+    con.commit()
+    return {"ok": True}
+
+
+class AjusteCenario(BaseModel):
+    provedor: Literal["gemini", "anthropic", "nenhum"] | None = None
+    telegram: bool | None = None
+
+
+@app.put("/config/cenario")
+def gravar_cenario(a: AjusteCenario, con=Depends(banco)):
+    if a.provedor is not None:
+        cenario.gravar_ajuste(con, "ia_provedor", a.provedor)
+    if a.telegram is not None:
+        cenario.gravar_ajuste(con, "cenario_telegram", "1" if a.telegram else "0")
+    con.commit()
+    return ver_cenario(con)
 
 
 # A tela compilada (frontend/dist) sai do mesmo endereço da API: sem CORS, sem outro site falando com o robô.

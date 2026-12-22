@@ -1,6 +1,5 @@
 """Estratégia Agressiva: o SL sobe um degrau a cada marco de ganho (nunca desce) e o SG só sobe
-se o usuário aprovar. A análise que PROPÕE a subida do SG (notícias + correlação) vem nas fases 9 e 10;
-até lá `propor_subida_sg` é chamado só à mão/por teste."""
+se o usuário aprovar. Quem PROPÕE a subida é `backend/analysis/cenario.py` (a correlação entra na Fase 10)."""
 import json
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 
@@ -48,7 +47,7 @@ class Agressivo(GridBase):
         novo = _passo(self.sg * (1 + self.espaco), self.r.passo_preco, ROUND_CEILING)
         eid = self._evento("importante", "proposta_sg",
                            f"Posso subir o Stop-Gain de {self.sg} para {novo}? Motivo: {motivo}. Abra o app para aprovar ou recusar.",
-                           acao="aprovar_sg", dados={"novo_sg": novo})
+                           acao="aprovar_sg", dados={"novo_sg": novo, "motivo": motivo})
         self.proposta_sg = {"evento_id": eid, "novo_sg": novo, "operacao": self.operacao_id}
         return eid
 

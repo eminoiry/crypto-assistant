@@ -55,16 +55,26 @@ export function Dialogo({ aberto, aoFechar, titulo, children }) {
     if (aberto && !d.open) d.showModal()
     if (!aberto && d.open) d.close()
   }, [aberto])
-  const idTitulo = `t-${titulo.replace(/\W+/g, '-')}`
+  // Fechando, o conteúdo fica até a transição acabar: sai pelo mesmo caminho por onde entrou.
+  const [montado, setMontado] = useState(false)
+  const ultimo = useRef(null)
+  useEffect(() => {
+    if (aberto) return setMontado(true)
+    const t = setTimeout(() => setMontado(false), 220)
+    return () => clearTimeout(t)
+  }, [aberto])
+  if (aberto) ultimo.current = { titulo, children }
+  const visto = aberto || montado ? ultimo.current : null
+  const idTitulo = `t-${(visto?.titulo ?? titulo).replace(/\W+/g, '-')}`
   return (
     <dialog ref={ref} aria-labelledby={idTitulo} onClose={aoFechar} onClick={(e) => e.target === ref.current && aoFechar()}>
-      {aberto && (
+      {visto && (
         <div className="folha">
           <div className="folha-topo">
-            <h2 id={idTitulo}>{titulo}</h2>
+            <h2 id={idTitulo}>{visto.titulo}</h2>
             <button className="icone-btn" onClick={aoFechar} aria-label="Fechar"><Fechar /></button>
           </div>
-          {children}
+          {visto.children}
         </div>
       )}
     </dialog>

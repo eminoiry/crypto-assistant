@@ -1,7 +1,7 @@
 # Assistente de Investimentos e Grid Trading (Binance)
 
 Objetivo: crescer o capital **na própria moeda** (mais BTC, não mais dólar). Começa **sempre simulado**.
-Plano completo: `PLANO_PILOTO_ASSISTENTE_TRADING.md`. Status: **Fase 8 de 12 pronta para aprovação (interface); Fases 1 a 7 aprovadas**. Taxa: descontada da moeda recebida (gatilho A, decidido).
+Plano completo: `PLANO_PILOTO_ASSISTENTE_TRADING.md`. Status: **Fases 1 a 9 de 12 aprovadas**. Taxa: descontada da moeda recebida (gatilho A, decidido).
 
 ## Instalar
 ```bash
@@ -24,7 +24,7 @@ Regras da interface em `DESIGN.md`.
 ## Segurança
 - Modo real fica desligado (`TRADING_MODE=paper`). Nunca habilite saque na chave da Binance.
 - O `.env` nunca vai para o Git.
-- Os gatilhos A, B e D estão decididos (ver `.env.example`); o C (fonte de notícias de reserva) só aparece na Fase 9.
+- Os gatilhos A, B e D estão decididos (ver `.env.example`); o C (fonte de notícias de reserva): Cointelegraph Brasil.
 
 ## Decisões de arquitetura
 - Exchange é **síncrona** (simples); o motor assíncrono a chama via `asyncio.to_thread`.
@@ -96,7 +96,7 @@ Com o botão ligado, ao tocar o SG só vende se o lucro da **operação** e o **
 | Alta forte | `alta_forte` | feito, sempre no Telegram |
 | Saldo de BNB baixo | | N/A (taxa descontada da moeda) |
 | Reposicionamento SPQVJ / troca de modo | | Fase 6 |
-| Resumo diário do cenário | | Fase 9 |
+| Resumo diário do cenário | `resumo_cenario` | pronto (Fase 9) |
 | Cartão de decisão, "Vender mesmo assim" na tela | `decidir`, `vender_mesmo_assim` (comandos) | pronto (tela na Fase 8) |
 
 **Telegram fora do ar não perde avisos:** queda de rede não gasta tentativa (espera com backoff até 5 min e reenvia); respeita o limite 429; só desiste de um aviso após 24 h ou 5 erros HTTP; avisos que saem atrasados mostram a hora em que aconteceram.
@@ -125,3 +125,13 @@ Para alta constante. `backend/strategies/spqvj.py`:
 - USDT e BRL aparecem só como `referencia` (cotação pública USDTBRL da Binance, cache de 1 min; se falhar, usa o último valor marcado como velho ou omite o BRL).
 - Também: ciclos, taxas pagas (por moeda e em USDT), pior queda desde o pico (gravada pelo motor a cada ~30 s) e indicador "robô ativo/inativo" (sinal de vida dos últimos 90 s).
 - Limites: só BTC/USDT por enquanto; com o robô parado, preço e cotação ficam no último valor; nos primeiros ~30 s após iniciar o indicador pode mostrar "inativo".
+
+## Fase 9: notícias e cenários
+A cada 4 horas o robô junta velas de 4 h e manchetes (RSS do Investing.com; Cointelegraph Brasil se falhar) e grava um relatório com cenários "se X, então Y". O resumo de 3 linhas aparece no Início (Básico), o completo em Cenário (Avançado) e, uma vez por dia depois das 8h, no Telegram.
+
+- **Quem analisa** (Ajustes): Sem IA (padrão, só regras sobre o gráfico), Gemini (`GEMINI_API_KEY`; no plano gratuito o Google usa o que recebe) ou Anthropic Haiku (`ant auth login` ou `ANTHROPIC_API_KEY`; CLI `ant`: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart. Se o Claude Code avisar que o `/login` dele está expirando, rode `/login` antes, ou ele pode passar a usar este login e cobrar a sua organização Console). Vão só manchetes e preços, nunca saldo ou operação. Se o modelo de `GEMINI_MODEL` estiver lotado, o robô tenta os modelos flash-lite.
+- **Stop-Gain:** no Agressivo, se a IA apontar alta e o preço estiver acima do início, o robô propõe subir um degrau (no máximo uma proposta por dia). Só muda com aprovação.
+- **Economia:** manchetes de juros, inflação, Fed e ETF dos feeds de economia do Investing.
+- **Ainda não feito:** calendário com datas futuras de eventos (não achei fonte por RSS) e correlação (Fase 10). As chamadas às duas IAs foram testadas com respostas simuladas, não ao vivo.
+
+**Calendário econômico:** eventos de alto impacto em dólar (Fed, inflação, emprego) da exportação semanal do Forex Factory, guardados por 12 h (1 h depois de uma falha). Se a fonte falhar, entra `backend/news/calendario_fixo.json`, que só tem as reuniões do Fed de 2027 (atualizar uma vez por ano). Os eventos das próximas 48 h vão para o relatório e para a página Cenário, no horário de Brasília. Limite: a fonte só publica a semana atual.

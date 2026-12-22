@@ -1,17 +1,30 @@
 import { useEffect, useState } from 'react'
 import { put, enviarComando } from './api.js'
-import { Chave } from './ui.jsx'
+import { Chave, useConsulta } from './ui.jsx'
 
 const NIVEIS = [
   ['critico', 'Crítico', 'Stop-Loss, Stop-Gain, robô parado.'],
   ['importante', 'Importante', 'Decisões que esperam por você.'],
   ['informativo', 'Informativo', 'Ordens executadas e resumos.'],
 ]
+const IAS = [['nenhum', 'Sem IA'], ['gemini', 'Gemini'], ['anthropic', 'Haiku']]
+const AJUDA_IA = {
+  nenhum: 'Cenários calculados só pelo gráfico. Nada é enviado a ninguém.',
+  gemini: 'Plano gratuito do Google. Atenção: o Google usa o que é enviado para melhorar os produtos dele. Vão só manchetes públicas e preços, nunca seu saldo ou sua operação.',
+  anthropic: 'Pago, centavos de dólar por mês. Vão só manchetes públicas e preços, nunca seu saldo ou sua operação.',
+}
 const TEMAS = [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']]
 
 export default function Config({ config, aoMudar, avisar, tema, definirTema }) {
   const [niveis, setNiveis] = useState(config.telegram_niveis)
   useEffect(() => setNiveis(config.telegram_niveis), [config.telegram_niveis])
+  const { dados: cen, atualizar: atualizarCen } = useConsulta('/cenario', 30000)
+
+  async function gravarCenario(corpo, mensagem) {
+    const r = await put('/config/cenario', corpo)
+    avisar(r.ok ? mensagem : 'Não foi possível salvar.')
+    atualizarCen()
+  }
 
   async function alternarNivel(n, ligado) {
     const novo = ligado ? [...niveis, n] : niveis.filter((x) => x !== n)
@@ -48,12 +61,25 @@ export default function Config({ config, aoMudar, avisar, tema, definirTema }) {
           <ol>
             <li>No Telegram, procure <b>@BotFather</b> e envie <code>/newbot</code>. Escolha um nome e guarde o <b>token</b>.</li>
             <li>Abra a conversa com o seu bot e envie uma mensagem qualquer, como “oi”.</li>
-            <li>No arquivo <code>.env</code> do projeto, preencha <code>TELEGRAM_TOKEN</code>. Nunca mostre esse token a ninguém.</li>
+            <li>No arquivo <code>.env</code> do projeto, preencha <code>TELEGRAM_BOT_TOKEN</code>. Nunca mostre esse token a ninguém.</li>
             <li>No terminal, rode <code>python scripts/telegram_chat_id.py</code> e copie o número para <code>TELEGRAM_CHAT_ID</code>.</li>
             <li>Teste com <code>python scripts/testar_telegram.py</code>. Se a mensagem chegar, reinicie o robô.</li>
           </ol>
         </details>
       </section>
+
+      {cen && (
+        <section className="cartao" aria-labelledby="h-ia">
+          <h2 id="h-ia">Cenário e notícias</h2>
+          <div role="radiogroup" aria-label="Quem analisa as notícias" className="seg cheio">
+            {IAS.map(([id, nome]) => <button key={id} role="radio" aria-checked={cen.provedor === id} onClick={() => gravarCenario({ provedor: id }, 'Salvo. O relatório é refeito em até um minuto.')}>{nome}</button>)}
+          </div>
+          <p className="ajuda">{AJUDA_IA[cen.provedor]}</p>
+          {cen.provedor === 'gemini' && !cen.tem_chave_gemini && <p className="aviso-faixa">Falta a chave: crie em <b>aistudio.google.com</b>, coloque em <code>GEMINI_API_KEY</code> no arquivo <code>.env</code> e reinicie o robô.</p>}
+          {cen.provedor === 'anthropic' && <p className="ajuda">Precisa de <code>ANTHROPIC_API_KEY</code> no <code>.env</code> ou do login da Anthropic (passo a passo no README).</p>}
+          <Chave rotulo="Resumo diário no Telegram" descricao="As 3 linhas do cenário, uma vez por dia, depois das 8h." ligado={cen.telegram} aoMudar={(v) => gravarCenario({ telegram: v }, v ? 'Resumo diário ligado.' : 'Resumo diário desligado.')} />
+        </section>
+      )}
 
       <section className="cartao" aria-labelledby="h-ap">
         <h2 id="h-ap">Aparência</h2>

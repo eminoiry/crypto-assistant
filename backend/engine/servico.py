@@ -22,7 +22,7 @@ async def _a_cada(segundos, fn, ao_errar, primeiro=0.0):
         await asyncio.sleep(segundos)
 
 
-async def servir(alvo, feed, tg=None, niveis_padrao="critico,importante", cmd_s=1.5, despacho_s=2.0, monitor_s=30.0):
+async def servir(alvo, feed, tg=None, niveis_padrao="critico,importante", cmd_s=1.5, despacho_s=2.0, monitor_s=30.0, cenario=None, cenario_s=3.0):
     from backend.engine.robo import Robo
     robo = alvo if isinstance(alvo, Robo) else Robo(alvo.con, grid=alvo)   # aceita também uma grade avulsa
     con = robo.con
@@ -64,6 +64,8 @@ async def servir(alvo, feed, tg=None, niveis_padrao="critico,importante", cmd_s=
     tarefas = [asyncio.create_task(feed.rodar()), asyncio.create_task(_a_cada(cmd_s, comandos_, ao_errar)),
                asyncio.create_task(_a_cada(despacho_s, despachar, ao_errar)),
                asyncio.create_task(_a_cada(monitor_s, monitorar, ao_errar, primeiro=monitor_s))]
+    if cenario:
+        tarefas.append(asyncio.create_task(_a_cada(cenario_s, cenario, ao_errar, primeiro=10.0)))
     if tg:
         tarefas.append(asyncio.create_task(_a_cada(despacho_s, lambda: tg.enviar_pendentes(con), ao_errar)))
         tarefas.append(asyncio.create_task(tg.polling(con)))

@@ -41,6 +41,12 @@ def listar(con, so_nao_lidas: bool = False, limite: int = 50) -> list[dict]:
     return [dict(r) for r in con.execute(q + " ORDER BY id DESC LIMIT ?", (limite,)).fetchall()]
 
 
+def marcar_todas_lidas(con, ate: int) -> None:
+    """Só até o último aviso que a tela mostrou: o que chegar durante o clique continua não lido."""
+    con.execute("UPDATE events SET lida=1 WHERE lida=0 AND id<=?", (ate,))
+    con.commit()
+
+
 def marcar_lida(con, evento_id: int) -> None:
     con.execute("UPDATE events SET lida=1 WHERE id=?", (evento_id,))
     con.commit()

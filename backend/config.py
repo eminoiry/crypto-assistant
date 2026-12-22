@@ -24,6 +24,8 @@ class Config:
     telegram_pausa_botao: bool  # decidido (gatilho D): único botão do Telegram
     telegram_niveis: str
     grid_espaco: str           # espaço entre degraus (decidido: 1% por padrão, configurável)
+    gemini_model: str = "gemini-3.8-flash"
+    gemini_key: str = field(default="", repr=False)
     telegram_token: str = field(default="", repr=False)    # segredo: nunca aparece em repr/log
     telegram_chat_id: str = field(default="", repr=False)
 
@@ -41,6 +43,8 @@ def carregar() -> Config:
         telegram_pausa_botao=_bool("TELEGRAM_PAUSA_BOTAO", True),
         telegram_niveis=os.getenv("TELEGRAM_NIVEIS", "critico,importante"),
         grid_espaco=os.getenv("GRID_ESPACO", "0.01").strip(),
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip(),
+        gemini_key=os.getenv("GEMINI_API_KEY", "").strip(),
         telegram_token=os.getenv("TELEGRAM_BOT_TOKEN", ""),
         telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID", ""),
     )

@@ -90,6 +90,14 @@ MIGRACOES = [
         preco TEXT NOT NULL
     );
     """,
+    # v6: relatórios de cenário (Fase 9)
+    """
+    CREATE TABLE cenarios (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        gerado_ms INTEGER NOT NULL,
+        conteudo TEXT NOT NULL
+    );
+    """,
 ]
 
 

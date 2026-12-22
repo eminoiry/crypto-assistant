@@ -6,6 +6,7 @@ import argparse, asyncio, os, signal, sys, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import uvicorn
 from backend.api.main import app
+from backend.analysis import cenario
 from backend.config import carregar
 from backend.db import database
 from backend.engine.robo import Robo, montar_feed, retomar
@@ -28,8 +29,12 @@ def main():
     web = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=args.porta, log_level="warning"))
     web.install_signal_handlers = lambda: None   # quem trata Ctrl+C é este script
 
+    async def gerar_cenario():
+        await cenario.ciclo(robo, cfg)
+
     async def rodar():
-        tarefas = [asyncio.create_task(servir(robo, feed, tg, cfg.telegram_niveis)), asyncio.create_task(web.serve())]
+        tarefas = [asyncio.create_task(servir(robo, feed, tg, cfg.telegram_niveis,
+                                             cenario=gerar_cenario)), asyncio.create_task(web.serve())]
         print(f"Pronto: http://127.0.0.1:{args.porta}  (modo {cfg.trading_mode}). Ctrl+C para parar.", flush=True)
         try:
             await asyncio.gather(*tarefas)

@@ -20,4 +20,6 @@ export const fracaoParaPct = (f) => (f == null ? '' : String(Number(f) * 100).re
 export const decimalTexto = (txt) => String(txt).trim().replace(',', '.')
 export const hora = (ms) => (ms ? new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—')
 export const dataHora = (ms) => (ms ? new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—')
+// Data, hora e fuso do computador, ex.: "21/12/2026, 13:00 GMT-3"
+export const dataHoraFuso = (ms) => (ms ? new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'shortOffset' }) : '—')
 export const pctSinal = (s, d = 2) => (s == null ? '—' : `${comSinal(s, d)}%`)

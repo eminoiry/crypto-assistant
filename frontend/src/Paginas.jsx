@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
-import { get } from './api.js'
+import { separarNivel } from './nivel.js'
+import { useEffect, useRef, useState } from 'react'
+import { get, post } from './api.js'
 import { comSinal, dataHora, hora, numero, pctSinal, sinalDe } from './format.js'
+import { IcAlerta, useConsulta } from './ui.jsx'
 
 export const NOME_ESTADO = { OPERANDO: 'Operando', PAUSADO_SL: 'Parado pelo Stop-Loss', ENCERRADO_SG: 'Meta atingida', PARADO: 'Parado' }
 const NOME_OPCAO = {
@@ -81,12 +83,23 @@ export function Carteira({ e, avancado }) {
   )
 }
 
-export function Avisos({ avisos, aoLer }) {
+export function Avisos({ avisos, aoLer, aoLerTodos }) {
   const lista = avisos ?? []
+  const [marcando, setMarcando] = useState(false)
+  const titulo = useRef(null)
+  async function lerTodos() {
+    setMarcando(true)
+    // o botão some depois: o foco vai para o título, não se perde
+    if (await aoLerTodos(Math.max(...lista.map((a) => a.id)))) titulo.current?.focus()
+    setMarcando(false)
+  }
   return (
     <div className="pagina-estreita">
       <section className="cartao" aria-labelledby="h-av">
-        <h2 id="h-av">Avisos</h2>
+        <header>
+          <h2 id="h-av" ref={titulo} tabIndex={-1}>Avisos</h2>
+          {lista.some((a) => !a.lida) && <button className="btn" disabled={marcando} onClick={lerTodos}>{marcando ? 'Marcando…' : 'Marcar todos como lidos'}</button>}
+        </header>
         {lista.length === 0 ? <p className="vazio">Nada por aqui ainda. Os avisos do robô aparecem nesta lista.</p> : (
           <ul className="lista">{lista.map((a) => (
             <li key={a.id} className={`item nivel-${a.nivel} ${a.lida ? 'lida' : ''}`}>
@@ -133,11 +146,140 @@ export function Grade({ e, aoCancelarRecompra }) {
   )
 }
 
-export function Cenario() {
+const AUTOR = { gemini: 'Google Gemini', anthropic: 'Anthropic Haiku', regras: 'regras sobre o gráfico' }
+const NOME_ESTRATEGIA = { conservador: 'Conservador', agressivo: 'Agressivo', spqvj: 'SPQVJ' }
+const quemEscreveu = (r) => `Gerado em ${dataHora(r.gerado_ms)} por ${AUTOR[r.autor] ?? r.autor}.`
+
+const Manchetes = ({ itens }) => (
+  <ul className="filas">{itens.map((n) => (
+    <li key={n.link}><a className="manchete" href={n.link} target="_blank" rel="noreferrer"><span>{n.titulo}</span><span className="ajuda">{dataHora(n.tempo_ms)}</span></a></li>
+  ))}</ul>
+)
+
+// Resumo de 3 linhas no Início (no Avançado, só enquanto não há operação). O relatório completo fica em Cenário (modo Avançado).
+export function ResumoCenario() {
+  const { dados } = useConsulta('/cenario', 30000)
+  const r = dados?.relatorio
   return (
+    <section className="cartao" aria-labelledby="h-rc">
+      <h2 id="h-rc">Cenário do dia</h2>
+      {!r ? <p className="vazio">O primeiro relatório aparece em instantes.</p> : <>
+        <div className="linhas">{r.resumo.map((l, i) => <p key={i}>{l}</p>)}</div>
+        <p className="ajuda">{quemEscreveu(r)} Não é recomendação de investimento.</p>
+      </>}
+    </section>
+  )
+}
+
+// Eventos de alto impacto dos EUA; a hora é sempre a de Brasília.
+const horaBrasilia = (ms) => new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+
+function Agenda({ eventos, fonte }) {
+  // eventos no mesmo horário aparecem sob um único horário
+  const horarios = new Map()
+  for (const e of eventos) if (e.tempo_ms > Date.now()) horarios.set(e.tempo_ms, [...(horarios.get(e.tempo_ms) ?? []), e])
+  return (
+    <section className="cartao" aria-labelledby="h-ag">
+      <h2 id="h-ag">Próximos eventos nos EUA</h2>
+      {horarios.size === 0 ? <p className="vazio">Nenhum evento de alto impacto nas próximas 48 horas.</p> : <>
+        <p className="alerta"><IcAlerta />O preço pode oscilar forte nestes horários.</p>
+        <ul className="filas">{[...horarios].map(([quando, lista]) => (
+          <li key={quando}>
+            <b>{horaBrasilia(quando)}</b>
+            {lista.map((e) => <div key={e.titulo}>{e.explicacao ?? e.titulo}{e.explicacao && <div className="ajuda" lang="en">{e.titulo}</div>}</div>)}
+          </li>
+        ))}</ul>
+      </>}
+      <p className="ajuda">Horário de Brasília. {fonte === 'lista fixa' ? 'A fonte está fora do ar: a lista fixa só traz as decisões de juros do Fed.' : `Fonte: ${fonte}.`}</p>
+    </section>
+  )
+}
+
+const semQuebra = (t) => t.replaceAll('US$ ', 'US$\u00a0') // o valor não se separa da moeda
+const VIES = { alta: 'Tendência de alta', baixa: 'Tendência de queda', lateral: 'Mercado de lado' }
+
+// Uma condição: a direção em ícone, o preço em destaque e o que pode acontecer.
+function Cenarinho({ c, preco }) {
+  const { texto, nivel, sentido } = separarNivel(c.se, preco)
+  return (
+    <li className={`condicao ${sentido ?? ''}`}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">{sentido === 'sobe' ? <path d="M12 19V5M6 11l6-6 6 6" /> : sentido === 'desce' ? <path d="M12 5v14M6 13l6 6 6-6" /> : <path d="M5 12h14M13 6l6 6-6 6" />}</svg>
+      <b>Se {semQuebra(texto)}</b>
+      {nivel && <span className="nivel"><span className="ajuda">US$</span> {nivel}</span>}
+      <p className="suave">{semQuebra(c.entao.charAt(0).toUpperCase() + c.entao.slice(1))}</p>
+    </li>
+  )
+}
+
+export function Cenario() {
+  const { dados, erro, atualizar } = useConsulta('/cenario', 30000)
+  const r = dados?.relatorio
+  const [buscando, setBuscando] = useState(false)
+  const [retorno, setRetorno] = useState('')
+  async function refazer() {
+    setBuscando(true); setRetorno('')
+    const antes = r.gerado_ms
+    let novo = null
+    if ((await post('/cenario/atualizar').catch(() => null))?.ok) {
+      for (let i = 0; i < 45 && !novo; i++) { // a IA pode demorar; espera até 90 s
+        await new Promise((ok) => setTimeout(ok, 2000))
+        const rel = await get('/cenario').then((d) => d.relatorio).catch(() => null)
+        if (rel?.gerado_ms > antes) novo = rel
+      }
+    }
+    await atualizar()
+    setRetorno(!novo ? 'Não saiu agora. Confira se o robô está ligado e tente de novo.'
+      : novo.aviso_ia ? 'Atualizado, mas sem a IA: veja o motivo no alto da página.' : 'Notícias e resumo atualizados.')
+    setBuscando(false)
+  }
+  if (!r) return (
     <div className="pagina-estreita">
-      <section className="cartao" aria-labelledby="h-cen"><h2 id="h-cen">Cenário do dia</h2><p className="suave">Resumo do mercado e notícias do Bitcoin. Chega na Fase 9.</p></section>
-      <section className="cartao" aria-labelledby="h-cor"><h2 id="h-cor">Correlação</h2><p className="suave">Como o Bitcoin anda junto de outras moedas. Chega na Fase 10.</p></section>
+      <section className="cartao" aria-labelledby="h-cen"><h2 id="h-cen">Cenário do dia</h2>
+        <p className="vazio">{erro ? 'Não consegui carregar o relatório.' : 'O primeiro relatório aparece em instantes. Ele é refeito a cada 4 horas.'}</p>
+      </section>
+    </div>
+  )
+  return (
+    <div className="cenario">
+      <div className="cen-esq">
+        <section className="cartao o-res" aria-labelledby="h-cen">
+          <header><h2 id="h-cen">Cenário do dia</h2><span className={`pilula vies-${r.vies}`}>{VIES[r.vies]}</span></header>
+          <p className="manchete-dia">{semQuebra(r.resumo[0])}</p>
+          {r.resumo.length > 1 && <ul className="filas">{r.resumo.slice(1).map((l, i) => <li key={i}>{semQuebra(l)}</li>)}</ul>}
+          {r.aviso_ia && <p className="alerta"><IcAlerta />A análise por IA não saiu: {r.aviso_ia}. Este relatório usa só o gráfico.</p>}
+          <div className="linha-btn"><button className="btn" disabled={buscando} onClick={refazer}>{buscando ? 'Atualizando…' : 'Atualizar notícias e resumo'}</button></div>
+          <p className="ajuda" role="status">{retorno}</p>
+          <p className="ajuda">{quemEscreveu(r)} Automático a cada 4 horas. Não é recomendação de investimento.</p>
+        </section>
+        <div className="estica o-se">
+          <section className="cartao" aria-labelledby="h-se">
+            <h2 id="h-se">Se acontecer</h2>
+            <ul className="filas">{r.cenarios.map((c, i) => <Cenarinho key={i} c={c} preco={r.preco} />)}</ul>
+          </section>
+        </div>
+      </div>
+      <div className="cen-lado">
+        <section className="cartao o-est" aria-labelledby="h-est">
+          <h2 id="h-est">Estratégia que combina</h2>
+          <p className="grande-medio">{NOME_ESTRATEGIA[r.estrategia]}</p>
+          <p className="suave">{r.porque_estrategia}</p>
+        </section>
+        {r.eventos && <div className="estica o-ag"><Agenda eventos={r.eventos} fonte={r.fonte_calendario} /></div>}
+      </div>
+      <div className={`estica o-not ${r.macro?.length ? '' : 'inteiro'}`}>
+        <section className="cartao" aria-labelledby="h-not">
+          <header><h2 id="h-not">Notícias</h2><span className="rotulo">{r.fonte && `${r.fonte}, `}buscadas às {hora(r.noticias_ms ?? r.gerado_ms)}</span></header>
+          {r.noticias.length === 0 ? <p className="vazio">Notícias indisponíveis agora.</p> : <Manchetes itens={r.noticias} />}
+        </section>
+      </div>
+      {r.macro?.length > 0 && (
+        <div className="estica o-eco">
+          <section className="cartao" aria-labelledby="h-eco">
+            <h2 id="h-eco">Economia</h2>
+            <Manchetes itens={r.macro} />
+          </section>
+        </div>
+      )}
     </div>
   )
 }
@@ -181,11 +323,11 @@ export function Decisao({ e, executar, confirmar }) {
 export function Propostas({ avisos, g, executar }) {
   const abertas = (avisos ?? []).filter((a) => a.acao === 'aprovar_sg' && a.acao_estado === 'pendente' && g && a.operacao === g.operacao_id)
   return abertas.map((a) => {
-    const novo = JSON.parse(a.acao_dados || '{}').novo_sg
+    const { novo_sg: novo, motivo } = JSON.parse(a.acao_dados || '{}')
     return (
       <section key={a.id} className="cartao" aria-label="Proposta do robô">
         <h2>Subir o Stop-Gain?</h2>
-        <p className="suave">O preço subiu. O robô sugere mover o Stop-Gain para {numero(novo, 2)}. Só muda se você aprovar.</p>
+        <p className="suave">O robô sugere mover o Stop-Gain para {numero(novo, 2)}{motivo ? ` porque ${motivo}` : ''}. Só muda se você aprovar.</p>
         <div className="linha-btn">
           <button className="btn primario" onClick={() => executar('aprovar_sg', {}, a.operacao, a.id, 'Stop-Gain atualizado.')}>Aprovar</button>
           <button className="btn" onClick={() => executar('recusar_sg', {}, a.operacao, a.id, 'Proposta recusada.')}>Recusar</button>
@@ -247,35 +389,18 @@ export function CarteiraResumo({ e }) {
 }
 const FragmentoMoeda = ({ m }) => (<><dt>{m.moeda}</dt><dd>{numero(m.total ?? m.livre, m.moeda === 'BTC' ? 6 : 2)}</dd></>)
 
-export function AvisosRecentes({ avisos }) {
-  const lista = (avisos ?? []).slice(0, 3)
-  return (
-    <section className="cartao" aria-labelledby="h-ar">
-      <header><h2 id="h-ar">Últimos avisos</h2><a className="link" href="#/avisos">Ver todos</a></header>
-      {lista.length === 0 ? <p className="vazio">Nada por aqui ainda.</p> : (
-        <ul className="lista">{lista.map((a) => (
-          <li key={a.id} className={`item nivel-${a.nivel} ${a.lida ? 'lida' : ''}`}>
-            <div className="meta"><span className="forte">{a.nivel === 'critico' ? 'Crítico' : a.nivel === 'importante' ? 'Importante' : 'Informativo'}</span><span className="suave">{hora(a.tempo_ms)}</span></div>
-            <div>{a.mensagem}</div>
-          </li>
-        ))}</ul>
-      )}
-    </section>
-  )
-}
-
 export function Risco({ e }) {
   const r = e.risco, moeda = e.carteira.moeda_principal
   if (!r) return null
   return (
     <section className="cartao" aria-labelledby="h-risco">
       <h2 id="h-risco">Risco e exposição</h2>
-      <dl className="metricas cinco">
-        <div><dt>Maior queda</dt><dd>{r.pior_queda_pct == null ? '—' : `${numero(r.pior_queda_pct, 2)}%`}</dd></div>
-        <div><dt>{moeda} em ordens</dt><dd>{r.moeda_em_ordens_pct == null ? '—' : `${numero(r.moeda_em_ordens_pct, 0)}%`}</dd></div>
-        <div><dt>USDT livre</dt><dd>{numero(r.usdt_livre, 2)}</dd></div>
-        <div><dt>Taxas, em USDT</dt><dd>{numero(r.taxas_usdt, 2)}</dd></div>
-        <div><dt>Ciclos no total</dt><dd>{r.ciclos?.total ?? '—'}</dd></div>
+      <dl className="chave-valor">
+        <dt>Maior queda</dt><dd>{r.pior_queda_pct == null ? '—' : `${numero(r.pior_queda_pct, 2)}%`}</dd>
+        <dt>{moeda} em ordens</dt><dd>{r.moeda_em_ordens_pct == null ? '—' : `${numero(r.moeda_em_ordens_pct, 0)}%`}</dd>
+        <dt>USDT livre</dt><dd>{numero(r.usdt_livre, 2)}</dd>
+        <dt>Taxas, em USDT</dt><dd>{numero(r.taxas_usdt, 2)}</dd>
+        <dt>Ciclos no total</dt><dd>{r.ciclos?.total ?? '—'}</dd>
       </dl>
     </section>
   )
@@ -336,11 +461,11 @@ export function Historico({ lado, aoMudarLado }) {
         {linhas && linhas.length === 0 && <p className="vazio">Nenhuma ordem executada ainda. As execuções aparecem aqui assim que o preço tocar uma ordem da grade.</p>}
         {linhas && linhas.length > 0 && (
           <div className="rolagem">
-            <table className="tabela">
+            <table className="tabela execucoes">
               <thead><tr><th scope="col">Hora</th><th scope="col">Lado</th><th scope="col">Origem</th><th scope="col">Preço</th><th scope="col">Quantidade</th><th scope="col">Valor (USDT)</th><th scope="col">Taxa</th></tr></thead>
               <tbody>{linhas.map((l, i) => (
-                <tr key={`${l.tempo_ms}-${i}`}><td>{dataHora(l.tempo_ms)}</td><th scope="row">{l.lado === 'BUY' ? 'Compra' : 'Venda'}</th><td>{l.tipo === 'mercado' ? 'A mercado' : 'Grade'}</td>
-                  <td>{numero(l.preco, 2)}</td><td>{numero(l.quantidade, 6)}</td><td>{numero(l.valor, 2)}</td><td>{numero(l.taxa, l.moeda_taxa === 'BTC' ? 8 : 4)} {l.moeda_taxa}</td></tr>
+                <tr key={`${l.tempo_ms}-${i}`}><td className="e-hora">{dataHora(l.tempo_ms)}</td><th scope="row">{l.lado === 'BUY' ? 'Compra' : 'Venda'}</th><td className="e-origem">{l.tipo === 'mercado' ? 'A mercado' : 'Grade'}</td>
+                  <td data-rotulo="Preço">{numero(l.preco, 2)}</td><td data-rotulo="Quantidade">{numero(l.quantidade, 6)}</td><td data-rotulo="Valor (USDT)">{numero(l.valor, 2)}</td><td data-rotulo="Taxa">{numero(l.taxa, l.moeda_taxa === 'BTC' ? 8 : 4)} {l.moeda_taxa}</td></tr>
               ))}</tbody>
             </table>
           </div>

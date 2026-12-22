@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { enviarComando, post } from './api.js'
-import { AvisosRecentes, Avisos, Carteira, CarteiraResumo, Cenario, Curva, Decisao, Grade, Historico, NOME_ESTADO, ProximasOrdens, Propostas, Protecao, Resumo, Risco, SemOperacao } from './Paginas.jsx'
+import { Avisos, Carteira, CarteiraResumo, Cenario, Curva, Decisao, Grade, Historico, NOME_ESTADO, ProximasOrdens, Propostas, Protecao, Resumo, ResumoCenario, Risco, SemOperacao } from './Paginas.jsx'
 import { dataHora, hora } from './format.js'
 import { Dialogo, Engrenagem, IcHistorico, IcAlerta, IcAvisos, IcCarteira, IcCenario, IcGrade, IcInicio, IcOk, useConsulta, useModo, useRota, useTema } from './ui.jsx'
 import Config from './Config.jsx'
 import Grafico from './Grafico.jsx'
 import Iniciar from './Iniciar.jsx'
+import { criarPilha } from './toasts.js'
 
 const BASICO = [['/inicio', 'Início', IcInicio], ['/carteira', 'Carteira', IcCarteira], ['/avisos', 'Avisos', IcAvisos], ['/config', 'Ajustes', Engrenagem]]
 const AVANCADO = [['/grade', 'Grade', IcGrade], ['/historico', 'Histórico', IcHistorico], ['/cenario', 'Cenário', IcCenario]]
@@ -84,21 +85,28 @@ export default function App() {
                 {/* Duas colunas que terminam alinhadas: o gráfico (esquerda) e o aviso (direita) esticam para tampar qualquer sobra. */}
                 <div className="inicio-principal">
                   <div className="o1 estica"><div className="inicio-grafico cartao"><Grafico avancado={avancado} grade={g} intervalo={rota.params.i || '15m'} aoMudarIntervalo={(i) => ir('/inicio', { i })} /></div></div>
+                  <div className="o4"><ProximasOrdens g={g} /></div>
+                  {op && <div className="o9"><ResumoCenario /></div>}
                   {avancado && op && <div className="o8"><Curva moeda={e.carteira.moeda_principal} /></div>}
-                  {avancado && <div className="o7"><Risco e={e} /></div>}
-                  <div className="o6"><AvisosRecentes avisos={avisos} /></div>
                 </div>
                 <div className="inicio-lateral">
                   <div className="o2">{op ? <Resumo e={e} avancado={avancado} /> : <SemOperacao aoIniciar={() => setDlg('iniciar')} />}</div>
+                  {!op && <div className="o9"><ResumoCenario /></div>}
                   <div className="o3"><Protecao g={g} /></div>
-                  <div className="o4"><ProximasOrdens g={g} /></div>
+                  {avancado && <div className="o7"><Risco e={e} /></div>}
                   <div className="o5 estica"><CarteiraResumo e={e} /></div>
                 </div>
               </div>
             </>
           )}
           {caminho === '/carteira' && <Carteira e={e} avancado={avancado} />}
-          {caminho === '/avisos' && <Avisos avisos={avisos} aoLer={async (id) => { await post(`/notificacoes/${id}/lida`); atualizarAvisos() }} />}
+          {caminho === '/avisos' && <Avisos avisos={avisos} aoLer={async (id) => { await post(`/notificacoes/${id}/lida`); atualizarAvisos() }}
+            aoLerTodos={async (ate) => {
+              const r = await post('/notificacoes/lidas', { ate }).catch(() => ({ ok: false }))
+              setToast(r.ok ? 'Avisos marcados como lidos.' : 'Não foi possível marcar. Tente de novo.')
+              await atualizarAvisos()
+              return r.ok
+            }} />}
           {caminho === '/grade' && <Grade e={e} aoCancelarRecompra={() => confirmar({ titulo: 'Cancelar a recompra?', texto: 'A ordem que espera no mercado será cancelada.', rotulo: 'Cancelar recompra', acao: () => executar('cancelar_recompra', {}, g.operacao_id, null, 'Recompra cancelada.') })} />}
           {caminho === '/historico' && <Historico lado={rota.params.lado} aoMudarLado={(l) => ir('/historico', l ? { lado: l } : {})} />}
           {caminho === '/cenario' && <Cenario />}
@@ -117,11 +125,25 @@ export default function App() {
         {g && g.estado !== 'OPERANDO' && g.estado !== 'PARADO' && <span className="suave">Escolha uma opção no início para continuar. {NOME_ESTADO[g.estado]}.</span>}
       </div>
 
+      <PilhaAvisos avisos={avisos} abrir={async (a) => { ir('/avisos'); await post(`/notificacoes/${a.id}/lida`); atualizarAvisos() }} />
+
       <Iniciar aberto={dlg === 'iniciar'} aoFechar={() => setDlg(null)} estrategias={e.estrategias} aoConcluir={(m) => { setDlg(null); setToast(m); atualizar() }} />
       <Confirmar dados={dlg?.confirmar} aoFechar={() => setDlg(null)} />
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   )
+}
+
+// Os toasts são nós próprios (toasts.js); o React só entrega a lista.
+function PilhaAvisos({ avisos, abrir }) {
+  const caixa = useRef(null), pilha = useRef(null), aoAbrir = useRef(abrir)
+  aoAbrir.current = abrir
+  useEffect(() => {
+    pilha.current = criarPilha(caixa.current, { abrir: (a) => aoAbrir.current(a) })
+    return () => pilha.current.destruir()
+  }, [])
+  useEffect(() => { if (avisos) pilha.current.atualizar(avisos) }, [avisos])
+  return <div className="pilha-avisos" ref={caixa} />
 }
 
 function Esqueleto({ erro }) {
@@ -163,8 +185,7 @@ function EstadoRobo({ ativo, detalhe, clicavel }) {
   return (
     <div className="estado-robo" ref={ref}>
       <button className={`pilula estado ${ativo ? 'bom' : 'ruim'}`} aria-expanded={aberto} aria-controls="janela-robo" onClick={() => setAberto(!aberto)}>{rotulo}</button>
-      {aberto && (
-        <div className="janela" id="janela-robo" role="dialog" aria-label="Estado do robô">
+      <div className="janela" id="janela-robo" role="dialog" aria-label="Estado do robô" data-aberto={aberto || undefined}>
           <dl className="chave-valor">
             <dt>Modo</dt><dd>{detalhe.modo === 'paper' ? 'Simulação' : 'Conta real'}</dd>
             <dt>Último sinal do robô</dt><dd>{hora(detalhe.ultimo_sinal_ms)}</dd>
@@ -172,8 +193,7 @@ function EstadoRobo({ ativo, detalhe, clicavel }) {
             <dt>Última vela recebida</dt><dd>{hora(detalhe.ultima_vela_ms)}</dd>
             <dt>Operando desde</dt><dd>{dataHora(detalhe.desde_ms)}</dd>
           </dl>
-        </div>
-      )}
+      </div>
     </div>
   )
 }

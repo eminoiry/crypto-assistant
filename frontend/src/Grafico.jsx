@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { get } from './api.js'
-import { hora, numero } from './format.js'
+import { dataHoraFuso, numero } from './format.js'
+import { afastar, marcasRedondas } from './eixo.js'
 
 const INTERVALOS = ['1m', '5m', '15m', '1h', '4h', '1d']
 const N = (s) => Number(s) // só para posicionar no desenho; nenhum valor em dinheiro é calculado aqui
@@ -47,7 +48,7 @@ export default function Grafico({ avancado, grade, intervalo, aoMudarIntervalo }
     lo -= pad; hi += pad
     const W = larg - MD, passo = W / v.length
     const y = (p) => 8 + (alt - 24) * (1 - (N(p) - lo) / (hi - lo))
-    const marcas = [0, 1, 2, 3].map((k) => lo + ((hi - lo) * (k + 0.5)) / 4)
+    const marcas = marcasRedondas(lo, hi)
     return { v, lo, hi, W, passo, y, marcas }
   }, [dados, larg, alt, sobre.bollinger, avancado])
 
@@ -61,17 +62,21 @@ export default function Grafico({ avancado, grade, intervalo, aoMudarIntervalo }
     setI(k >= 0 && k < g.v.length ? k : null)
   }
 
-  // Rótulos: suportes/resistências à esquerda, marcos da grade à direita; as ordens são só traços (sem texto) para não poluir.
-  const linhaH = (p, rotulo, cls, lado = 'd') => {
-    if (!g || N(p) < g.lo || N(p) > g.hi) return null
-    const yy = g.y(p)
-    return (
-      <g key={`${cls}-${p}`} className={`lin ${cls}`}>
-        <line x1="0" x2={g.W} y1={yy} y2={yy} />
-        {rotulo && <text x={lado === 'e' ? 6 : g.W - 6} y={yy - 4} textAnchor={lado === 'e' ? 'start' : 'end'}>{rotulo} {numero(p, 0)}</text>}
-      </g>
-    )
+  // Linhas ficam atrás das velas; os rótulos vão por cima, todos à esquerda. As ordens são só traços, sem texto.
+  const linhas = []
+  if (g && avancado) {
+    const junta = (p, rotulo, cls) => { if (p != null && N(p) >= g.lo && N(p) <= g.hi) linhas.push({ p, rotulo, cls, y: g.y(p) }) }
+    if (sobre.nivelsr) {
+      dados.resistencias.forEach((p) => junta(p, 'Resistência', 'res'))
+      dados.suportes.forEach((p) => junta(p, 'Suporte', 'sup'))
+    }
+    if (grade && sobre.grade) {
+      junta(grade.p0, 'Início', 'ref'); junta(grade.sl, 'Stop-Loss', 'sl'); junta(grade.sg, 'Stop-Gain', 'sg')
+      grade.niveis.forEach((n) => junta(n.preco, null, 'ordem'))
+    }
   }
+  const rotulos = afastar(linhas.filter((l) => l.rotulo), 14, 14)
+  const yUltimo = g && ultima ? g.y(ultima.f) : null
 
   return (
     <section className="grafico" aria-label="Gráfico do Bitcoin">
@@ -81,7 +86,7 @@ export default function Grafico({ avancado, grade, intervalo, aoMudarIntervalo }
           <div className="preco" aria-live="off">{ultima ? numero(ultima.f, 2) : '—'}<span className="un"> USDT</span></div>
         </div>
         {avancado ? (
-          <div className="controles-grafico">
+          <>
             <div role="radiogroup" aria-label="Intervalo das velas" className="seg">
               {INTERVALOS.map((x) => (
                 <button key={x} role="radio" aria-checked={iv === x} onClick={() => aoMudarIntervalo(x)}>{x}</button>
@@ -92,7 +97,7 @@ export default function Grafico({ avancado, grade, intervalo, aoMudarIntervalo }
               <button className="ficha" aria-pressed={sobre.nivelsr} onClick={() => setSobre({ ...sobre, nivelsr: !sobre.nivelsr })}>Suportes e resistências</button>
               {grade && <button className="ficha" aria-pressed={sobre.grade} onClick={() => setSobre({ ...sobre, grade: !sobre.grade })}>Minha grade</button>}
             </div>
-          </div>
+          </>
         ) : <span className="rotulo">Últimas 24 horas</span>}
       </div>
 
@@ -104,7 +109,10 @@ export default function Grafico({ avancado, grade, intervalo, aoMudarIntervalo }
             aria-label={`Velas de ${iv} do Bitcoin. Último preço ${numero(ultima.f, 2)} USDT. Mínima ${numero(Math.min(...g.v.map((x) => N(x.min))), 0)}, máxima ${numero(Math.max(...g.v.map((x) => N(x.max))), 0)}.`}
             onPointerMove={mover} onPointerLeave={() => setI(null)}>
             {g.marcas.map((p) => (
-              <g key={p} className="grade-h"><line x1="0" x2={g.W} y1={g.y(p)} y2={g.y(p)} /><text x={larg - 4} y={g.y(p) + 4} textAnchor="end">{numero(p, 0)}</text></g>
+              <g key={p} className="grade-h">
+                <line x1="0" x2={g.W} y1={g.y(p)} y2={g.y(p)} />
+                {Math.abs(g.y(p) - yUltimo) >= 18 && <text x={g.W + MD / 2} y={g.y(p) + 4} textAnchor="middle">{numero(p, 0)}</text>}
+              </g>
             ))}
 
             {avancado && sobre.bollinger && (() => {
@@ -119,21 +127,10 @@ export default function Grafico({ avancado, grade, intervalo, aoMudarIntervalo }
               )
             })()}
 
-            {avancado && sobre.nivelsr && (
-              <g className="sobre-entra">
-                {dados.resistencias.map((p) => linhaH(p, 'Resistência', 'res', 'e'))}
-                {dados.suportes.map((p) => linhaH(p, 'Suporte', 'sup', 'e'))}
-              </g>
-            )}
-
-            {avancado && grade && sobre.grade && (
-              <g className="sobre-entra">
-                {linhaH(grade.p0, 'Início', 'ref')}
-                {linhaH(grade.sl, 'Stop-Loss', 'sl')}
-                {linhaH(grade.sg, 'Stop-Gain', 'sg')}
-                {grade.niveis.map((n) => linhaH(n.preco, null, 'ordem'))}
-              </g>
-            )}
+            <g className="sobre-entra">
+              {linhas.map((l) => <line key={`${l.cls}-${l.p}`} className={`lin ${l.cls}`} x1="0" x2={g.W} y1={l.y} y2={l.y} />)}
+            </g>
+            <line className="ultimo-linha" x1="0" x2={g.W} y1="0" y2="0" style={{ transform: `translateY(${yUltimo}px)` }} />
 
             {g.v.map((x, j) => {
               const cx = (j + 0.5) * g.passo, alta = N(x.f) >= N(x.a), larguraC = Math.max(1.5, Math.min(12, g.passo * 0.62))
@@ -146,8 +143,9 @@ export default function Grafico({ avancado, grade, intervalo, aoMudarIntervalo }
               )
             })}
 
-            <g className="ultimo" style={{ transform: `translateY(${g.y(ultima.f)}px)` }}>
-              <line x1="0" x2={g.W} y1="0" y2="0" />
+            {rotulos.map((l) => <text key={`${l.cls}-${l.p}`} className={`lin-rotulo ${l.cls}`} x="4" y={l.y - 4}>{l.rotulo} {numero(l.p, 0)}</text>)}
+
+            <g className="ultimo" style={{ transform: `translateY(${yUltimo}px)` }}>
               <rect x={g.W + 2} y="-10" width={MD - 4} height="20" rx="6" />
               <text x={g.W + MD / 2} y="4" textAnchor="middle">{numero(ultima.f, 0)}</text>
             </g>
@@ -160,8 +158,8 @@ export default function Grafico({ avancado, grade, intervalo, aoMudarIntervalo }
           </svg>
         )}
         {sel && (
-          <div className="dica" style={{ left: Math.min(Math.max((i + 0.5) * g.passo - 80, 0), larg - MD - 160) }} role="status">
-            <b>{hora(sel.t)}</b>
+          <div className="dica" style={{ left: (i + 0.5) * g.passo, translate: `${-100 * (i + 0.5) * g.passo / (larg - MD)}%` }} role="status">
+            <b>{dataHoraFuso(sel.t)}</b>
             <dl>
               <dt>Abertura</dt><dd>{numero(sel.a, 2)}</dd><dt>Máxima</dt><dd>{numero(sel.max, 2)}</dd>
               <dt>Mínima</dt><dd>{numero(sel.min, 2)}</dd><dt>Fechamento</dt><dd>{numero(sel.f, 2)}</dd>
