@@ -4,18 +4,18 @@ Datas da conversa, em UTC. As Fases 1 a 6 foram commitadas de uma vez, depois de
 
 | Fase | Commit | Entregue | O usuário mudou | Bugs e lições |
 |---|---|---|---|---|
-| 1 Base (12-09) | `12067fa` | estrutura, SQLite, config, `/health` | taxa na moeda (D-001) | - |
-| 2 Exchange (12-09) | `ad482de` | interface de corretora, PaperExchange, DESIGN.md | pediu skills de design e testes (D-028) | dependências sem versão: fixadas |
-| 3 Velas (12-09) | `062d99a` | WebSocket, histórico, indicadores | terminar o que não dependia de fase futura | macOS: usar `certifi`; erro de callback não pode derrubar o feed |
-| 4 Motor (12-09) | `77ad737` | grade, Conservador, backtest em vários períodos | D-002 a D-005, D-032 | backtest de 41 dias não é conclusão |
-| 5 Agressivo e avisos (12-10) | `706da2a` | Agressivo, comandos, app, Telegram, API | D-006, D-007, D-022, D-023 | "database is locked" após queda de rede; Telegram mostrava UTC em vez de -3 |
-| 6 SPQVJ (12-14) | `e4b217a` | SPQVJ, simulação ao vivo, experimento de grades | D-008 a D-010; pediu para revisar o que foi feito antes da 7 | SPQVJ a 1% desarma em ~1 dia numa queda |
-| 7 Carteira (12-15) | `64d38d6` | painel (backend), ganho em moeda, USDT/BRL | número grande (depois trocado, D-016) | API quebrava com acesso ao banco em threads; tela ficava branca com dado inesperado |
-| 8 Interface (12-15) | `8024d21` a `21c8c80` | React/Vite, Básico/Avançado, gráfico, histórico, risco | várias rodadas: D-013 a D-017 | ordens a mercado fora do histórico; bancos antigos sem marcador de início contam todas as execuções no lucro da grade |
-| 9 Notícias e cenário (12-21/22) | `d84c43c` | notícias, resumo por IA, calendário, toasts, revisão da tela | D-018 a D-021, D-024 a D-026 | toasts: avisos saídos ocupavam lugar; IA sugeriu "compras pontuais" (conferir textos de vez em quando) |
-| 10 Correlação (12-22) | `6729f88` | BTC x ETH no cenário; Stop-Gain do Agressivo só se o ETH confirmar (corr. ≥ 0,6 em 30 d) | regra escolhida pelo assistente e aprovada com a fase | operar ETH e "Adicionar moeda" ficaram fora do plano |
-| 11 Testnet (12-22) | 626c558 | BinanceExchange, `scripts/testar_testnet.py` | ajustes; pediu auditoria | compra e venda no mesmo intervalo paravam o robô; sugestão pedia mais USDT que a conta; ordens executadas ficavam "abertas"; salto de preço da Testnet disparou Stop-Loss |
-| 11.1 Auditoria (12-22) | 626c558 | ver abaixo | aporte (D-012), D-034 | ver abaixo |
+| 1 Base (12-09) | `36c17dc` | estrutura, SQLite, config, `/health` | taxa na moeda (D-001) | - |
+| 2 Exchange (12-09) | `058bdf3` | interface de corretora, PaperExchange, DESIGN.md | pediu skills de design e testes (D-028) | dependências sem versão: fixadas |
+| 3 Velas (12-09) | `344d8f7` | WebSocket, histórico, indicadores | terminar o que não dependia de fase futura | macOS: usar `certifi`; erro de callback não pode derrubar o feed |
+| 4 Motor (12-09) | `a28749a` | grade, Conservador, backtest em vários períodos | D-002 a D-005, D-032 | backtest de 41 dias não é conclusão |
+| 5 Agressivo e avisos (12-10) | `e1d06df` | Agressivo, comandos, app, Telegram, API | D-006, D-007, D-022, D-023 | "database is locked" após queda de rede; Telegram mostrava UTC em vez de -3 |
+| 6 SPQVJ (12-14) | `8a83276` | SPQVJ, simulação ao vivo, experimento de grades | D-008 a D-010; pediu para revisar o que foi feito antes da 7 | SPQVJ a 1% desarma em ~1 dia numa queda |
+| 7 Carteira (12-15) | `1a0f228` | painel (backend), ganho em moeda, USDT/BRL | número grande (depois trocado, D-016) | API quebrava com acesso ao banco em threads; tela ficava branca com dado inesperado |
+| 8 Interface (12-15) | `8105a48` a `834f457` | React/Vite, Básico/Avançado, gráfico, histórico, risco | várias rodadas: D-013 a D-017 | ordens a mercado fora do histórico; bancos antigos sem marcador de início contam todas as execuções no lucro da grade |
+| 9 Notícias e cenário (12-21/22) | `e16553c` | notícias, resumo por IA, calendário, toasts, revisão da tela | D-018 a D-021, D-024 a D-026 | toasts: avisos saídos ocupavam lugar; IA sugeriu "compras pontuais" (conferir textos de vez em quando) |
+| 10 Correlação (12-22) | `7940261` | BTC x ETH no cenário; Stop-Gain do Agressivo só se o ETH confirmar (corr. ≥ 0,6 em 30 d) | regra escolhida pelo assistente e aprovada com a fase | operar ETH e "Adicionar moeda" ficaram fora do plano |
+| 11 Testnet (12-22) | ff137ed | BinanceExchange, `scripts/testar_testnet.py` | ajustes; pediu auditoria | compra e venda no mesmo intervalo paravam o robô; sugestão pedia mais USDT que a conta; ordens executadas ficavam "abertas"; salto de preço da Testnet disparou Stop-Loss |
+| 11.1 Auditoria (12-22) | ff137ed | ver abaixo | aporte (D-012), D-034 | ver abaixo |
 
 ## Simulação no servidor (12-10 a 12-14)
 TV box Armbian, Docker numa cópia (D-033). Sobreviveu a quedas de rede e reinício. 4 grades por ~92 h: 0,5% teve mais ganho e mais taxa; 1% fez 81% do ganho com 27% das taxas; 5% não executou. Mercado lateral, um período só: não é conclusão.
