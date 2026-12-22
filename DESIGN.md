@@ -60,5 +60,5 @@ Nota anterior: partes da skill `design-taste-frontend` pensadas para sites de ma
 - Controles segmentados têm um só indicador deslizante (até 6 opções).
 - Diálogo e painel do robô entram e saem pelo mesmo caminho e podem ser interrompidos. Com "reduzir movimento", só opacidade.
 - Avisos: "Marcar todos como lidos" no cabeçalho, só quando há não lidos; marca até o último aviso mostrado.
-- **Cenário**: computador, à esquerda o resumo e "Se acontecer", à direita a estratégia (primeiro) e a agenda; embaixo, notícias e economia. Celular: estratégia, resumo, se acontecer, agenda, notícias. A primeira frase do resumo é a manchete. Sem cartão dentro de cartão.
+- **Cenário**: computador, à esquerda o resumo e "Se acontecer", à direita a estratégia (primeiro) e a agenda; embaixo, em largura total, Bitcoin e Ethereum (veredito à esquerda, janelas à direita) e depois notícias e economia. Celular: estratégia, resumo, se acontecer, agenda, Bitcoin e Ethereum, notícias. A primeira frase do resumo é a manchete. Sem cartão dentro de cartão.
 - **Histórico** em tela estreita: cada execução vira um bloco com rótulo e valor; nunca rolagem lateral.

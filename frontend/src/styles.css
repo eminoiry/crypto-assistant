@@ -415,12 +415,16 @@ p[role='status']:empty { display: none; }
 .filas > li > div + div { margin-top: 0.35rem; }
 .cenario { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .cen-esq, .cen-lado { display: contents; }
-.o-est { order: 1; } .o-res { order: 2; } .o-se { order: 3; } .o-ag { order: 4; } .o-not { order: 5; } .o-eco { order: 6; }
+.o-est { order: 1; } .o-res { order: 2; } .o-se { order: 3; } .o-ag { order: 4; } .o-cor { order: 5; } .o-not { order: 6; } .o-eco { order: 7; }
+.comparacao { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-content: start; }
+.comparacao > div { display: flex; flex-direction: column; gap: 0.5rem; }
 .manchete-dia { font-size: var(--t2); font-weight: 650; line-height: 1.3; letter-spacing: -0.015em; text-wrap: pretty; }
 @media (min-width: 80rem) {
   .cenario { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); }
   .cen-esq, .cen-lado { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
-  .o-not, .o-eco { order: 7; }
+  .o-cor { order: 7; }
+  .o-not, .o-eco { order: 8; }
+  .comparacao { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 2rem; }
   .cenario > .inteiro { grid-column: 1 / -1; }
 }
 .chave-valor dd { white-space: nowrap; } /* o valor não se separa da moeda; quem quebra é o rótulo */

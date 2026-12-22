@@ -1,5 +1,5 @@
 """Estratégia Agressiva: o SL sobe um degrau a cada marco de ganho (nunca desce) e o SG só sobe
-se o usuário aprovar. Quem PROPÕE a subida é `backend/analysis/cenario.py` (a correlação entra na Fase 10)."""
+se o usuário aprovar. Quem PROPÕE a subida é `backend/analysis/cenario.py` (notícias + correlação BTC x ETH)."""
 import json
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 

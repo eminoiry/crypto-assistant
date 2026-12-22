@@ -1,7 +1,7 @@
 # Assistente de Investimentos e Grid Trading (Binance)
 
 Objetivo: crescer o capital **na própria moeda** (mais BTC, não mais dólar). Começa **sempre simulado**.
-Plano completo: `PLANO_PILOTO_ASSISTENTE_TRADING.md`. Status: **Fases 1 a 9 de 12 aprovadas**. Taxa: descontada da moeda recebida (gatilho A, decidido).
+Plano completo: `PLANO_PILOTO_ASSISTENTE_TRADING.md`. Status: **Fases 1 a 10 de 12 aprovadas**. Taxa: descontada da moeda recebida (gatilho A, decidido).
 
 ## Instalar
 ```bash
@@ -67,7 +67,7 @@ Com o botão ligado, ao tocar o SG só vende se o lucro da **operação** e o **
 
 ## Fase 5: estratégia Agressiva e notificações
 
-**Agressiva** (`backend/strategies/agressivo.py`): o Stop-Loss sobe um degrau a cada marco (+1, +2, +3) e nunca desce; novo ciclo de operação zera os marcos (os totais não). O Stop-Gain só sobe com **aprovação**: `propor_subida_sg(motivo)` cria um pedido (uma proposta por vez, o SG atual vale até aprovar); ao aprovar, o motor confere que ainda é a mesma operação e que o novo SG está acima do preço e do SG atual. **Quem propõe de verdade é a análise de notícias e correlação (Fases 9 e 10); até lá `propor_subida_sg` só é chamada à mão.**
+**Agressiva** (`backend/strategies/agressivo.py`): o Stop-Loss sobe um degrau a cada marco (+1, +2, +3) e nunca desce; novo ciclo de operação zera os marcos (os totais não). O Stop-Gain só sobe com **aprovação**: `propor_subida_sg(motivo)` cria um pedido (uma proposta por vez, o SG atual vale até aprovar); ao aprovar, o motor confere que ainda é a mesma operação e que o novo SG está acima do preço e do SG atual. Quem propõe é o relatório de cenários (`propor_sg`): a IA vê alta, o Ethereum confirma (andam juntos em 30 dias ≥ 0,6, ETH subiu em 7 dias e o Bitcoin não está caro), o preço está acima do início e não houve proposta em 24 h.
 
 **Pausa** (decidida no gatilho D e ajustada pelo usuário): cancela as ordens abertas, que viram pendentes e são recriadas quando você retoma no app; nada é comprado nem vendido enquanto pausado. SL, SG e contabilidade continuam valendo. Numa ordem parcial, a parte já executada gera a ordem oposta (pendente) e o resto é cancelado. Enquanto pausado o mercado pode passar pelos degraus sem executar nada; ao retomar, degraus que o preço já cruzou ficam pendentes até o preço voltar. A recompra limite pedida por você (fora da grade) não é cancelada. Retomar só no app.
 
@@ -132,6 +132,9 @@ A cada 4 horas o robô junta velas de 4 h e manchetes (RSS do Investing.com; Coi
 - **Quem analisa** (Ajustes): Sem IA (padrão, só regras sobre o gráfico), Gemini (`GEMINI_API_KEY`; no plano gratuito o Google usa o que recebe) ou Anthropic Haiku (`ant auth login` ou `ANTHROPIC_API_KEY`; CLI `ant`: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart. Se o Claude Code avisar que o `/login` dele está expirando, rode `/login` antes, ou ele pode passar a usar este login e cobrar a sua organização Console). Vão só manchetes e preços, nunca saldo ou operação. Se o modelo de `GEMINI_MODEL` estiver lotado, o robô tenta os modelos flash-lite.
 - **Stop-Gain:** no Agressivo, se a IA apontar alta e o preço estiver acima do início, o robô propõe subir um degrau (no máximo uma proposta por dia). Só muda com aprovação.
 - **Economia:** manchetes de juros, inflação, Fed e ETF dos feeds de economia do Investing.
-- **Ainda não feito:** calendário com datas futuras de eventos (não achei fonte por RSS) e correlação (Fase 10). As chamadas às duas IAs foram testadas com respostas simuladas, não ao vivo.
+- As chamadas às duas IAs foram testadas com respostas simuladas, não ao vivo.
 
 **Calendário econômico:** eventos de alto impacto em dólar (Fed, inflação, emprego) da exportação semanal do Forex Factory, guardados por 12 h (1 h depois de uma falha). Se a fonte falhar, entra `backend/news/calendario_fixo.json`, que só tem as reuniões do Fed de 2027 (atualizar uma vez por ano). Os eventos das próximas 48 h vão para o relatório e para a página Cenário, no horário de Brasília. Limite: a fonte só publica a semana atual.
+
+## Fase 10: Bitcoin x Ethereum
+`backend/analysis/correlacao.py` usa velas de 4 h dos dois pares: correlação dos retornos em 7, 30 e 90 dias e a razão ETH/BTC contra a média de 90 dias. A 1 desvio-padrão ou mais da média, aponta qual está barato e quanto renderia a troca ida e volta, já com 4 taxas de 0,10%, **se** a razão voltar à média. Aparece em Cenário, entra na pergunta à IA e no gatilho do Stop-Gain. Limites: o ETH é só lido (o robô não opera ETH) e o botão "Adicionar moeda" não foi feito.

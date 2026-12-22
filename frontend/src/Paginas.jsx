@@ -1,5 +1,5 @@
 import { separarNivel } from './nivel.js'
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { get, post } from './api.js'
 import { comSinal, dataHora, hora, numero, pctSinal, sinalDe } from './format.js'
 import { IcAlerta, useConsulta } from './ui.jsx'
@@ -204,10 +204,39 @@ function Cenarinho({ c, preco }) {
   return (
     <li className={`condicao ${sentido ?? ''}`}>
       <svg viewBox="0 0 24 24" aria-hidden="true">{sentido === 'sobe' ? <path d="M12 19V5M6 11l6-6 6 6" /> : sentido === 'desce' ? <path d="M12 5v14M6 13l6 6 6-6" /> : <path d="M5 12h14M13 6l6 6-6 6" />}</svg>
-      <b>Se {semQuebra(texto)}</b>
+      <b>Se {semQuebra(texto.replace(/^(O|A) /, (a) => a.toLowerCase()))}</b>
       {nivel && <span className="nivel"><span className="ajuda">US$</span> {nivel}</span>}
       <p className="suave">{semQuebra(c.entao.charAt(0).toUpperCase() + c.entao.slice(1))}</p>
     </li>
+  )
+}
+
+const junto = (c) => (c == null ? '—' : c >= 0.8 ? 'muito juntos' : c >= 0.6 ? 'juntos' : c >= 0.3 ? 'pouco juntos' : 'cada um por si')
+const MOEDA = { BTC: 'Bitcoin', ETH: 'Ethereum' }
+
+// BTC x ETH: as contas vêm prontas do servidor; aqui só se escreve em palavras.
+function Comparacao({ c }) {
+  if (!c) return <p className="vazio">Comparação indisponível agora.</p>
+  const t = c.troca
+  return (
+    <div className="comparacao">
+      <div>
+        <p className="manchete-dia">{c.barata === 'ETH' ? 'Ethereum está barato em relação ao Bitcoin' : c.barata === 'BTC' ? 'Ethereum está caro em relação ao Bitcoin' : 'Os dois estão perto da relação de sempre'}</p>
+        <p>1 ETH vale {numero(c.razao, 5)} BTC. A média de 90 dias é {numero(c.razao_media, 5)} ({pctSinal(c.desvio_pct, 1)}).</p>
+        <p className="suave">{t
+          ? `Para quem tem ${MOEDA[t.de]}: trocar por ${MOEDA[t.para]} e destrocar quando a relação voltar à média daria cerca de ${numero(t.ganho_pct, 1)}% a mais de ${MOEDA[t.de]}, já com as taxas. A relação pode não voltar.`
+          : 'Sem vantagem clara em trocar um pelo outro agora.'}</p>
+        {c.janelas['30d'] < 0.6 && <p className="alerta"><IcAlerta />Os dois andam pouco juntos agora, então essa comparação vale menos.</p>}
+      </div>
+      <div>
+        <p className="ajuda">Quanto os dois andam juntos (1 = sempre)</p>
+        <dl className="chave-valor">
+          {Object.entries(c.janelas).map(([k, v]) => (
+            <Fragment key={k}><dt>{k.replace('d', ' dias')}</dt><dd>{junto(v)} <span className="suave">({numero(v)})</span></dd></Fragment>
+          ))}
+        </dl>
+      </div>
+    </div>
   )
 }
 
@@ -266,6 +295,14 @@ export function Cenario() {
         </section>
         {r.eventos && <div className="estica o-ag"><Agenda eventos={r.eventos} fonte={r.fonte_calendario} /></div>}
       </div>
+      {r.correlacao !== undefined && (
+        <div className="estica inteiro o-cor">
+          <section className="cartao" aria-labelledby="h-cor">
+            <h2 id="h-cor">Bitcoin e Ethereum</h2>
+            <Comparacao c={r.correlacao} />
+          </section>
+        </div>
+      )}
       <div className={`estica o-not ${r.macro?.length ? '' : 'inteiro'}`}>
         <section className="cartao" aria-labelledby="h-not">
           <header><h2 id="h-not">Notícias</h2><span className="rotulo">{r.fonte && `${r.fonte}, `}buscadas às {hora(r.noticias_ms ?? r.gerado_ms)}</span></header>

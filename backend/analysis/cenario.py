@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from backend.analysis import ia
+from backend.analysis import correlacao, ia
 from backend.market import feed, indicators
 from backend.news import calendario, coleta
 from backend.strategies.grid_base import OPERANDO
@@ -62,6 +62,14 @@ def mercado(baixar=feed.baixar_historico) -> dict:
             "media_20": m20, "media_50": m50, "rsi": r, "suporte": sup, "resistencia": res, "vies": vies}
 
 
+def comparar_eth(baixar=feed.baixar_historico) -> dict | None:
+    """BTC x ETH. Se falhar, o relatório sai sem a comparação (não derruba o resto)."""
+    try:
+        return correlacao.calcular(baixar("BTCUSDT", "4h", 600), baixar("ETHUSDT", "4h", 600))
+    except (httpx.HTTPError, ValueError):
+        return None
+
+
 def _data(ms: int) -> str:
     return dt.datetime.fromtimestamp(ms / 1000, FUSO).strftime("%d/%m %H:%M")
 
@@ -86,7 +94,8 @@ def por_regras(m: dict, eventos: list = ()) -> dict:
             "cenarios": cenarios}
 
 
-def montar_pergunta(m: dict, noticias: list, macro: list, agora_ms: int, eventos: list = ()) -> str:
+def montar_pergunta(m: dict, noticias: list, macro: list, agora_ms: int, eventos: list = (),
+                    corr: dict | None = None) -> str:
     data = _data
 
     def lista(itens):
@@ -97,6 +106,7 @@ def montar_pergunta(m: dict, noticias: list, macro: list, agora_ms: int, eventos
             numeros[k] = f"US$ {_num(m[k])}"   # a IA copia o preço como recebe
     return (f"Agora: {data(agora_ms)} (Brasília). Dê mais peso às manchetes recentes.\nDados do mercado (velas de 4 h):\n"
             f"{json.dumps(numeros, ensure_ascii=False)}\n\nManchetes de cripto:\n{lista(noticias)}\n\nEconomia:\n{lista(macro)}"
+            + (f"\n\nBitcoin x Ethereum (correlação por janela; razão = 1 ETH em BTC):\n{json.dumps(corr)}" if corr else "") +
             f"\n\nAgenda dos EUA nas próximas 48 h, alto impacto (horário de Brasília):\n{lista(eventos)}"
             + ("\nUma das frases do resumo deve avisar do próximo evento da agenda, em português, com dia e hora, "
                "e dizer que o preço pode oscilar forte. Cruze esse horário com as velas e as notícias." if eventos else ""))
@@ -109,10 +119,11 @@ def montar(provedor: str, cfg, agora_ms: int, baixar=feed.baixar_historico, clie
     rss = {"cliente": cliente_rss} if cliente_rss else {}
     fonte, noticias = coleta.coletar(agora_ms, **rss)
     macro = coleta.coletar_macro(agora_ms, **rss)
+    corr = comparar_eth(baixar)
     analise, aviso, autor = None, None, "regras"
     fonte_cal, eventos = agenda
     if provedor != "nenhum":
-        pergunta = montar_pergunta(m, noticias, macro, agora_ms, eventos)
+        pergunta = montar_pergunta(m, noticias, macro, agora_ms, eventos, corr)
         try:
             if chamar_ia:
                 analise = chamar_ia(provedor, pergunta)
@@ -126,7 +137,7 @@ def montar(provedor: str, cfg, agora_ms: int, baixar=feed.baixar_historico, clie
     explicacoes = (analise or {}).pop("agenda", [])
     if len(explicacoes) == len(eventos):      # contagem errada: melhor sem explicação do que trocada
         eventos = [{**e, "explicacao": x} for e, x in zip(eventos, explicacoes)]
-    return {**(analise or por_regras(m, eventos)), "eventos": eventos, "fonte_calendario": fonte_cal, "gerado_ms": agora_ms, "autor": autor, "provedor_pedido": provedor,
+    return {**(analise or por_regras(m, eventos)), "correlacao": corr, "eventos": eventos, "fonte_calendario": fonte_cal, "gerado_ms": agora_ms, "autor": autor, "provedor_pedido": provedor,
             "aviso_ia": aviso, "fonte": fonte, "noticias": noticias, "macro": macro, "preco": str(m["preco"])}
 
 
@@ -164,12 +175,13 @@ def resumo_diario(con, agora_ms: int) -> bool:
 
 
 def propor_sg(robo, rel: dict) -> bool:
-    """Gatilho da subida do Stop-Gain (só Agressivo): a IA vê alta, o preço está acima do início e não houve
-    proposta nas últimas 24 h. Só PROPÕE; subir depende da aprovação no app. Correlação entra na Fase 10."""
+    """Gatilho da subida do Stop-Gain (só Agressivo): a IA vê alta, o Ethereum confirma (ver
+    `correlacao.confirma_alta`), o preço está acima do início e não houve proposta nas últimas 24 h.
+    Só PROPÕE; subir depende da aprovação no app."""
     g = robo.grid
     if not g or g.estrategia != "agressivo" or g.estado != OPERANDO or g.pausado or g.proposta_sg:
         return False
-    if rel["autor"] == "regras" or rel["vies"] != "alta":
+    if rel["autor"] == "regras" or rel["vies"] != "alta" or not correlacao.confirma_alta(rel.get("correlacao")):
         return False
     preco = robo.preco_atual()
     if preco is None or preco <= g.p0:
@@ -177,7 +189,7 @@ def propor_sg(robo, rel: dict) -> bool:
     if robo.con.execute("SELECT 1 FROM events WHERE tipo='proposta_sg' AND operacao=? AND tempo_ms > ?",
                         (g.operacao_id, rel["gerado_ms"] - ESPERA_PROPOSTA_MS)).fetchone():
         return False
-    if g.propor_subida_sg("a análise das notícias e do gráfico aponta alta") is None:
+    if g.propor_subida_sg("as notícias, o gráfico e a comparação com o Ethereum apontam alta") is None:
         return False
     g.salvar()
     robo.con.commit()

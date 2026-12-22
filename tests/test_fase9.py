@@ -99,7 +99,8 @@ def con(tmp_path):
 
 
 def relatorio(autor="gemini", quando=AGORA):
-    return {**BOA, "gerado_ms": quando, "autor": autor, "provedor_pedido": autor}
+    junto = {"janelas": {"30d": 0.9}, "eth_7d_pct": 2.0, "barata": None}      # Ethereum confirmando a alta
+    return {**BOA, "gerado_ms": quando, "autor": autor, "provedor_pedido": autor, "correlacao": junto}
 
 
 def test_resumo_diario_uma_vez_e_respeita_o_botao(con):
@@ -131,6 +132,7 @@ def test_gatilho_do_stop_gain(con):
     robo.grid.ex.definir_preco("BTCUSDT", D(50200))
     assert not cenario.propor_sg(robo, relatorio("regras", agora))     # regras nunca propõem
     sg = robo.grid.sg
+    assert not cenario.propor_sg(robo, {**relatorio(quando=agora), "correlacao": None})   # sem Ethereum não propõe
     assert cenario.propor_sg(robo, relatorio(quando=agora))
     assert robo.grid.sg == sg and robo.grid.proposta_sg                # só propõe
     robo.grid.responder_proposta(robo.grid.proposta_sg["evento_id"], False, robo.grid.operacao_id, D(50200))
