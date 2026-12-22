@@ -68,6 +68,9 @@ class Agressivo(GridBase):
         self._evento("informativo", "sg_subiu", f"Stop-Gain subiu para {self.sg}.")
         return "aprovada"
 
+    def _expirar_proposta(self) -> None:
+        self._fechar_proposta("expirada")
+
     def _fechar_proposta(self, estado: str) -> None:
         if self.con is not None and self.proposta_sg:
             self.con.execute("UPDATE events SET acao_estado=? WHERE id=?", (estado, self.proposta_sg["evento_id"]))

@@ -72,7 +72,7 @@ class PaperExchange(Exchange):
         self._ordens[o.id] = o
         return o
 
-    def ordem_a_mercado(self, simbolo, lado, quantidade, tempo_ms=None):
+    def ordem_a_mercado(self, simbolo, lado, quantidade, tempo_ms=None, cid=None):
         if simbolo not in self._regras or lado not in ("BUY", "SELL"):
             raise ErroOrdem("Par ou lado inválido")
         r, preco = self._regras[simbolo], self._precos[simbolo]
@@ -137,7 +137,13 @@ class PaperExchange(Exchange):
     # --- persistência (a carteira simulada sobrevive a reinícios) ---
     def salvar(self, con, commit: bool = True) -> None:
         """Grava saldos, preços e ordens na tabela settings (Decimal como texto)."""
+        abertas = {o.id for o in self.ordens_abertas()}
+        for i in [i for i in self._ordens if i not in abertas][:-200]:   # as 200 últimas fechadas bastam
+            del self._ordens[i]
+        proximo = next(self._ids)                  # as ordens a mercado também gastam número
+        self._ids = itertools.count(proximo)
         estado = {
+            "proximo": proximo,
             "livre": {k: str(v) for k, v in self._livre.items()},
             "preso": {k: str(v) for k, v in self._preso.items()},
             "precos": {k: str(v) for k, v in self._precos.items()},
@@ -163,5 +169,5 @@ class PaperExchange(Exchange):
         for o in e["ordens"]:
             ex._ordens[o["id"]] = Ordem(**{**o, "preco": D(o["preco"]), "quantidade": D(o["quantidade"]),
                                            "executada": D(o["executada"])})
-        ex._ids = itertools.count(max((int(i) for i in ex._ordens), default=0) + 1)
+        ex._ids = itertools.count(max(e.get("proximo", 1), max((int(i) for i in ex._ordens), default=0) + 1))
         return ex

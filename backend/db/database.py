@@ -10,7 +10,7 @@ MIGRACOES = [
     CREATE TABLE settings (chave TEXT PRIMARY KEY, valor TEXT NOT NULL);
     CREATE TABLE bot_state (
         id INTEGER PRIMARY KEY CHECK (id = 1),
-        estado TEXT NOT NULL,        -- PARADO, INICIANDO, OPERANDO, ...
+        estado TEXT NOT NULL,        -- PARADO, OPERANDO, PAUSADO_SL, ENCERRADO_SG
         estrategia TEXT,
         simbolo TEXT,
         ponto_zero TEXT,
@@ -119,5 +119,3 @@ def iniciar(con: sqlite3.Connection) -> None:
         con.executescript(f"BEGIN; {MIGRACOES[i]} PRAGMA user_version = {i + 1}; COMMIT;")
 
 
-def para_decimal(texto: str) -> Decimal:
-    return Decimal(texto)

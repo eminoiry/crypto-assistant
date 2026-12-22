@@ -1,15 +1,20 @@
 """API interna (FastAPI), fina de propósito: LÊ avisos e INSERE comandos. Quem altera o robô é só o motor.
 Escuta só em 127.0.0.1 (uvicorn --host 127.0.0.1). Autenticação entra na Fase 12."""
 import json
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from backend.analysis import cenario
+from backend.exchange import binance
+from backend.market import feed
 from backend.config import carregar
 from backend.db import database
 from backend.engine import comandos
@@ -19,6 +24,17 @@ from backend.engine.robo import TAXA_PAPER, ESPACO_MAX, carteira_paper
 from backend.portfolio import painel
 
 app = FastAPI(title="Assistente de Trading")
+LOCAIS = ["127.0.0.1", "localhost"]
+# Sem login até a Fase 12: recusa outro nome de host (DNS rebinding) e pedido vindo de página de outro site.
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOCAIS)
+
+
+@app.middleware("http")
+async def so_desta_maquina(pedido: Request, seguir):
+    origem = pedido.headers.get("origin")
+    if pedido.method not in ("GET", "HEAD") and origem is not None and urlsplit(origem).hostname not in LOCAIS:
+        return JSONResponse({"detail": "origem não permitida"}, status_code=403)
+    return await seguir(pedido)
 _cotacao = painel.Cotacao()   # cache compartilhado entre pedidos
 
 
@@ -125,16 +141,24 @@ def curva(con=Depends(banco)):
 
 
 @app.get("/sugestao")
-def sugestao(qtd: Decimal | None = Query(default=None, gt=0), con=Depends(banco)):
+def sugestao(qtd: Decimal | None = Query(default=None, gt=0), usdt_pedido: Decimal | None = Query(default=None, gt=0),
+             con=Depends(banco)):
     """Valores padrão seguros para a tela: espaçamento do .env, 60% do BTC livre (sem qtd) e USDT = qtd × preço."""
     base = painel.montar(con, _cotacao)["moedas"]
     livre = next((Decimal(m["livre"]) for m in base if m["moeda"] == "BTC"), None)
     if livre is None:
         livre = Decimal(carteira_paper(con)["BTC"])
     if qtd is None:
-        qtd = (livre * Decimal("0.6")).quantize(Decimal("0.001"), rounding="ROUND_FLOOR")
+        usdt = next((Decimal(m["livre"]) for m in base if m["moeda"] == "USDT"), None)
+        if usdt is None:
+            usdt = Decimal(carteira_paper(con)["USDT"])
+        qtd = leitura.sugestao_qtd(con, livre, usdt)
+        robo = leitura.moeda_do_robo(con)            # já há carteira do robô: o padrão é o que ele tem (sem aporte)
+        if robo is not None and robo >= Decimal("0.001"):
+            qtd = robo.quantize(Decimal("0.001"), rounding=ROUND_FLOOR)
     v = leitura.sugestao_usdt(con, qtd) if qtd > 0 else None
-    return {"qtd": str(qtd), "usdt_reservado": None if v is None else str(v), "espaco": carregar().grid_espaco}
+    return {"qtd": str(qtd), "usdt_reservado": None if v is None else str(v), "espaco": carregar().grid_espaco,
+            "aporte": leitura.aporte(con, qtd, usdt_pedido)}
 
 
 @app.get("/velas")
@@ -142,7 +166,10 @@ def velas(intervalo: str = "15m", limite: int = Query(default=96, ge=20, le=500)
     if intervalo not in grafico.INTERVALOS:
         raise HTTPException(422, f"intervalo deve ser um de {', '.join(grafico.INTERVALOS)}")
     try:
-        return painel._texto(grafico.montar("BTCUSDT", intervalo, limite))
+        fonte = None
+        if carregar().trading_mode == "testnet":
+            fonte = lambda s, i, n: feed.baixar_historico(s, i, n, url=binance.REST_VELAS)
+        return painel._texto(grafico.montar("BTCUSDT", intervalo, limite, baixar_fn=fonte))
     except Exception:   # sem internet ou Binance fora: a tela mostra "gráfico indisponível" e o resto continua
         raise HTTPException(503, "velas indisponíveis agora")
 

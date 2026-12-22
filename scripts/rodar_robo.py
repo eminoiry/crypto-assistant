@@ -1,7 +1,7 @@
 """Liga tudo: robô (simulação), feed de mercado, avisos/Telegram, API e a tela, no MESMO endereço.
 Uso: python scripts/rodar_robo.py [--porta 8000]   -> abra http://127.0.0.1:8000
 O robô fica ocioso até você iniciar uma operação na tela. Parar: Ctrl+C (o estado é salvo)."""
-import argparse, asyncio, os, signal, sys, time
+import argparse, asyncio, contextlib, os, signal, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import uvicorn
@@ -11,44 +11,71 @@ from backend.config import carregar
 from backend.db import database
 from backend.engine.robo import Robo, montar_feed, retomar
 from backend.engine.servico import servir
+from backend.exchange import binance, modo_do_banco
 from backend.notifications.telegram import Telegram
 
 
+def preparar_testnet(cfg, con):
+    if not (cfg.binance_key and cfg.binance_secret):
+        sys.exit("Faltam BINANCE_API_KEY e BINANCE_API_SECRET da Testnet no .env (crie em https://testnet.binance.vision).")
+    api = binance.Api(cfg.binance_key, cfg.binance_secret)
+    try:
+        regras = binance.ler_regras(api, "BTCUSDT")
+        ex = binance.BinanceExchange.carregar(con, api, regras) or binance.BinanceExchange(regras, api)
+        ex.conectar()
+    except binance.ErroOrdem as e:
+        sys.exit(f"Não consegui entrar na Testnet: {e}")
+    ex.salvar(con)
+    return ex
+
+
 def main():
-    signal.signal(signal.SIGINT, signal.default_int_handler)
-    signal.signal(signal.SIGTERM, lambda *a: (_ for _ in ()).throw(KeyboardInterrupt()))
     a = argparse.ArgumentParser()
     a.add_argument("--porta", type=int, default=8000)
     args = a.parse_args()
     cfg = carregar()
     con = database.conectar(cfg.db_path); database.iniciar(con)
+    if cfg.trading_mode == "real":
+        sys.exit("O modo real ainda não existe. Use TRADING_MODE=paper ou testnet.")
+    gravado = con.execute("SELECT 1 FROM settings WHERE chave='modo'").fetchone() or con.execute("SELECT 1 FROM bot_state").fetchone()
+    if gravado and modo_do_banco(con) != cfg.trading_mode:
+        sys.exit(f"Este banco é do modo {modo_do_banco(con)}; não vou misturar com {cfg.trading_mode}.")
+    con.execute("INSERT OR REPLACE INTO settings VALUES ('modo', ?)", (cfg.trading_mode,))
+    con.commit()
+    corretora = None
+    if cfg.trading_mode == "testnet":
+        corretora = preparar_testnet(cfg, con)
     robo = Robo.carregar(con, modo=cfg.trading_mode)
-    feed = montar_feed(robo, cfg.db_path)
+    if corretora:
+        robo.corretora, robo.regras = corretora, corretora.regras("BTCUSDT")
+        if robo.grid:
+            robo.grid.ex, robo.grid.r = corretora, robo.regras
+    feed = montar_feed(robo, cfg.db_path, **({"rest": binance.REST_VELAS, "ws": binance.WS} if corretora else {}))
     retomar(robo, int(time.time() * 1000))
     tg = Telegram(cfg.telegram_token, cfg.telegram_chat_id) if cfg.telegram_token and cfg.telegram_chat_id else None
     web = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=args.porta, log_level="warning"))
-    web.install_signal_handlers = lambda: None   # quem trata Ctrl+C é este script
+    web.capture_signals = contextlib.nullcontext   # quem trata Ctrl+C e SIGTERM é este script
 
     async def gerar_cenario():
         await cenario.ciclo(robo, cfg)
 
     async def rodar():
-        tarefas = [asyncio.create_task(servir(robo, feed, tg, cfg.telegram_niveis,
-                                             cenario=gerar_cenario)), asyncio.create_task(web.serve())]
+        # O sinal só é atendido entre uma tarefa e outra, nunca no meio de uma conta.
+        parar = asyncio.Event()
+        for sinal in (signal.SIGINT, signal.SIGTERM):
+            asyncio.get_running_loop().add_signal_handler(sinal, parar.set)
+        motor = asyncio.create_task(servir(robo, feed, tg, cfg.telegram_niveis, cenario=gerar_cenario))
+        site = asyncio.create_task(web.serve())
         print(f"Pronto: http://127.0.0.1:{args.porta}  (modo {cfg.trading_mode}). Ctrl+C para parar.", flush=True)
-        try:
-            await asyncio.gather(*tarefas)
-        finally:
-            web.should_exit = True
-            for t in tarefas:
-                t.cancel()
+        fim, _ = await asyncio.wait({motor, site, asyncio.create_task(parar.wait())}, return_when=asyncio.FIRST_COMPLETED)
+        web.should_exit = True          # o site desliga sozinho; o motor é cancelado
+        motor.cancel()
+        await asyncio.gather(motor, site, return_exceptions=True)
+        for t in fim & {motor, site}:   # se um deles caiu sozinho, o erro aparece
+            t.result()
+        print("Parado.")                # o estado já é salvo a cada passo
 
-    try:
-        asyncio.run(rodar())
-    except KeyboardInterrupt:
-        if robo.grid:
-            robo.grid.salvar()
-        print("Parado e salvo.")
+    asyncio.run(rodar())
 
 
 if __name__ == "__main__":

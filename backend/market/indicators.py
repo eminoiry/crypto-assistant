@@ -26,28 +26,6 @@ def rsi(fechamentos: list[Decimal], n: int = 14) -> Decimal | None:
     return 100 - 100 / (1 + ganho / perda)
 
 
-def atr(velas: list[Vela], n: int = 14) -> Decimal | None:
-    """Amplitude média real (Wilder): quanto o preço costuma andar por vela."""
-    if len(velas) < n + 1:
-        return None
-    trs = [max(v.maxima - v.minima, abs(v.maxima - a.fechamento), abs(v.minima - a.fechamento))
-           for a, v in zip(velas, velas[1:])]
-    valor = sum(trs[:n]) / n
-    for tr in trs[n:]:
-        valor = (valor * (n - 1) + tr) / n
-    return valor
-
-
-def volatilidade(fechamentos: list[Decimal], n: int = 20) -> Decimal | None:
-    """Desvio padrão dos retornos percentuais das últimas n velas (ex.: 0.01 = 1%)."""
-    if len(fechamentos) < n + 1:
-        return None
-    ult = fechamentos[-(n + 1):]
-    ret = [(b - a) / a for a, b in zip(ult, ult[1:])]
-    media = sum(ret) / n
-    return (sum((r - media) ** 2 for r in ret) / n).sqrt()
-
-
 def suporte_resistencia(velas: list[Vela], preco: Decimal, lado: int = 3):
     """(suporte, resistência): fundo mais próximo abaixo e topo mais próximo acima do preço.
     Topo/fundo = vela cuja máxima/mínima é a maior/menor entre `lado` velas de cada lado."""

@@ -75,6 +75,7 @@ class Spqvj(GridBase):
         e nada novo é criado agora (o processar() cuida da execução; nunca fica ordem duplicada)."""
         for n in self.niveis.values():
             if n.ordem:
+                feita = {"lado": n.lado, "qtd": str(self.ex.ordem(n.ordem).quantidade), "ciclo": n.ciclo}
                 try:
                     self.ex.cancelar_ordem(n.ordem)
                 except ErroOrdem:
@@ -82,8 +83,10 @@ class Spqvj(GridBase):
                 if self.ex.ordem(n.ordem).status != "CANCELADA":
                     return False
                 self._atualizar_ordem(n.ordem, "CANCELADA")
-                n.ordem = n.lado = None
+                n.ordem, n.lado, n.pend = None, None, feita   # se a outra falhar, esta volta
+        for n in self.niveis.values():
             n.pend = None
+        self.processar(self.ex.drenar())
         return True
 
     def _reposicionar(self, preco: Decimal) -> None:
@@ -110,7 +113,7 @@ class Spqvj(GridBase):
             self.modo, self.estado = "conservador", PARADO
             self._evento("critico", "spqvj_sem_saldo",
                          "O preço tocou a compra -2, mas o robô não tem moeda/USDT para a grade Conservadora. "
-                         "Escolha o que fazer (manter, recomprar ou reiniciar).")
+                         "A operação parou: inicie uma nova quando quiser.")
             return
         antes = (self.qtd_total, self.usdt_reservado)
         self.modo = "conservador"

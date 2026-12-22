@@ -3,7 +3,6 @@ from dataclasses import dataclass
 import time
 from decimal import Decimal
 
-INTERVALOS = ("1m", "15m", "1h", "4h", "1d")
 
 
 @dataclass(frozen=True)

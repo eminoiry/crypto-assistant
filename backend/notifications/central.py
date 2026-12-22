@@ -38,7 +38,11 @@ def listar(con, so_nao_lidas: bool = False, limite: int = 50) -> list[dict]:
     q = "SELECT id, tempo_ms, nivel, tipo, mensagem, lida, acao, acao_dados, acao_estado, operacao FROM events"
     if so_nao_lidas:
         q += " WHERE lida=0"
-    return [dict(r) for r in con.execute(q + " ORDER BY id DESC LIMIT ?", (limite,)).fetchall()]
+    linhas = [dict(r) for r in con.execute(q + " ORDER BY id DESC LIMIT ?", (limite,)).fetchall()]
+    if len(linhas) == limite:   # o que ainda espera a sua resposta não some atrás dos avisos novos
+        linhas += [dict(r) for r in con.execute(q.split(" WHERE")[0] + " WHERE acao_estado='pendente' AND id<? ORDER BY id DESC",
+                                                (linhas[-1]["id"],)).fetchall()]
+    return linhas
 
 
 def marcar_todas_lidas(con, ate: int) -> None:

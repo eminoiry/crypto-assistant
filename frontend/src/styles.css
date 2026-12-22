@@ -84,6 +84,8 @@ code { background: var(--campo); border-radius: 6px; padding: 0.05rem 0.35rem; f
 
 .pilula { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0 0.8rem; min-height: 2rem; border-radius: 999px; background: var(--campo); font-size: var(--t-1); font-weight: 600; white-space: nowrap; }
 .pilula svg { width: 1rem; height: 1rem; }
+.topo-estado { display: flex; align-items: center; gap: 0.5rem; }
+.pilula.testnet { background: color-mix(in srgb, var(--aviso) 16%, var(--card)); }
 .pilula.bom { color: var(--ganho); } .pilula.ruim { color: var(--perda); }
 
 .cartao { background: var(--card); border-radius: var(--raio-cartao); box-shadow: var(--sombra); padding: 1.25rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; min-width: 0; }

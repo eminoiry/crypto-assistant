@@ -1,7 +1,10 @@
 """Leituras para a tela (só lê o banco; quem altera o robô é o motor). Números sempre em texto."""
 import time
+import json
 from decimal import Decimal as D, ROUND_CEILING
 
+from backend.config import carregar
+from backend.exchange import modo_do_banco
 from backend.engine.robo import Robo, carteira_paper, converter_lucro_ligado
 from backend.notifications import central
 from backend.portfolio.painel import _texto
@@ -24,6 +27,34 @@ def sugestao_usdt(con, qtd: D) -> D | None:
     """Valor sugerido para reservar em USDT: a quantidade × preço atual, arredondado para cima (campo editável)."""
     p, _ = preco_e_idade(con)
     return (qtd * p).to_integral_value(rounding=ROUND_CEILING) if p else None
+
+
+def sugestao_qtd(con, btc: D, usdt: D) -> D:
+    """60% do BTC livre, sem passar do que o USDT livre consegue recomprar (com 2% de folga)."""
+    qtd = btc * D("0.6")
+    p, _ = preco_e_idade(con)
+    if p:
+        qtd = min(qtd, usdt * D("0.98") / p)
+    return qtd.quantize(D("0.001"), rounding="ROUND_FLOOR")
+
+
+def moeda_do_robo(con) -> D | None:
+    """BTC que o robô já tem (None antes da 1ª operação)."""
+    l = con.execute("SELECT dados_json FROM bot_state WHERE id=1").fetchone()
+    return D(json.loads(l[0])["base_robo"]) if l else None
+
+
+def aporte(con, qtd: D | None, usdt: D | None) -> dict:
+    """Quanto sairia da conta para o robô se a nova operação pedir mais do que ele tem (a 1ª operação não é aporte)."""
+    l = con.execute("SELECT dados_json FROM bot_state WHERE id=1").fetchone()
+    if not l:
+        return {"btc": None, "usdt": None}
+    d = json.loads(l[0])
+    def falta(pede, tem):   # arredondado para cima em 8 casas, sem zeros sobrando: é texto para a tela
+        if pede is None or pede <= D(tem):
+            return None
+        return f"{(pede - D(tem)).quantize(D('0.00000001'), rounding=ROUND_CEILING).normalize():f}"
+    return {"btc": falta(qtd, d["base_robo"]), "usdt": falta(usdt, d["quote_robo"])}
 
 
 def _niveis(g):
@@ -88,13 +119,14 @@ def curva(con, maximo: int = 200) -> list[dict]:
 
 def estado(con, painel_montado: dict) -> dict:
     """Tudo o que a tela precisa num pedido só."""
-    robo = Robo.carregar(con)
+    modo = modo_do_banco(con)
+    robo = Robo.carregar(con, modo=modo)
     preco, em = preco_e_idade(con)
-    cfg = {"converter_lucro": converter_lucro_ligado(con), "telegram_niveis": sorted(central.niveis_telegram(con)),
-           "carteira_paper": carteira_paper(con), "modo": "paper"}
+    cfg = {"converter_lucro": converter_lucro_ligado(con), "telegram_niveis": sorted(central.niveis_telegram(con, carregar().telegram_niveis)),
+           "carteira_paper": carteira_paper(con), "modo": modo}
     ultimo = con.execute("SELECT MIN(criado_em) FROM orders").fetchone()[0]
     sinal = (painel_montado.get("robo") or {}).get("ultimo_sinal_ms")
-    out = {"robo_detalhe": {"modo": "paper", "ultimo_sinal_ms": sinal, "ultima_vela_ms": em, "desde_ms": ultimo},
+    out = {"robo_detalhe": {"modo": modo, "ultimo_sinal_ms": sinal, "ultima_vela_ms": em, "desde_ms": ultimo},
            "carteira": painel_montado, "config": cfg, "estrategias": ESTRATEGIAS_TELA,
            "mercado": {"preco": preco, "ultima_vela_ms": em}, "grade": None, "decisao": None}
     g = robo.grid

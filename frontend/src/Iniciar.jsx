@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { get, enviarComando, errosPorCampo } from './api.js'
 import { Dialogo } from './ui.jsx'
-import { decimalTexto, fracaoParaPct, pctParaFracao } from './format.js'
+import { decimalTexto, fracaoParaPct, numero, pctParaFracao } from './format.js'
 
-export default function Iniciar({ aberto, aoFechar, estrategias, aoConcluir }) {
+export default function Iniciar({ testnet, aberto, aoFechar, estrategias, aoConcluir }) {
   const [f, setF] = useState({ estrategia: 'conservador', qtd: '', usdt: '', espaco: '1' })
   const [erros, setErros] = useState({})
   const [enviando, setEnviando] = useState(false)
@@ -15,6 +15,17 @@ export default function Iniciar({ aberto, aoFechar, estrategias, aoConcluir }) {
     setErros({}); setEditouUsdt(false)
     get('/sugestao').then((s) => setF((x) => ({ ...x, qtd: s.qtd.replace('.', ','), usdt: s.usdt_reservado ?? '', espaco: fracaoParaPct(s.espaco) })))
   }, [aberto])
+
+  const [aporte, setAporte] = useState(null)
+  useEffect(() => {
+    const q = decimalTexto(f.qtd), u = decimalTexto(f.usdt)
+    if (!aberto || !(Number(q) > 0)) { setAporte(null); return }
+    let vale = true
+    get(`/sugestao?qtd=${encodeURIComponent(q)}${Number(u) > 0 ? `&usdt_pedido=${encodeURIComponent(u)}` : ''}`)
+      .then((s) => { if (vale) setAporte(s.aporte) }).catch(() => {})
+    return () => { vale = false }
+  }, [aberto, f.qtd, f.usdt])
+  const entra = [[aporte?.btc, 'BTC', 8], [aporte?.usdt, 'USDT', 2]].filter(([v]) => v).map(([v, m, casas]) => `${numero(v, casas)} ${m}`)
 
   const mudarQtd = (v) => {
     setF((x) => ({ ...x, qtd: v }))
@@ -30,7 +41,7 @@ export default function Iniciar({ aberto, aoFechar, estrategias, aoConcluir }) {
     setEnviando(false)
     if (r.status === 422) { setErros(errosPorCampo(r.dados)); return }
     if (!r.ok) { setErros({ _geral: r.resultado }); return }
-    aoConcluir('Operação iniciada em simulação.')
+    aoConcluir(testnet ? 'Operação iniciada na Testnet.' : 'Operação iniciada em simulação.')
   }
 
   const campo = (id, rotulo, ajuda, extra) => (
@@ -45,7 +56,7 @@ export default function Iniciar({ aberto, aoFechar, estrategias, aoConcluir }) {
   return (
     <Dialogo aberto={aberto} aoFechar={aoFechar} titulo="Iniciar operação">
       <form onSubmit={enviar} style={{ display: 'grid', gap: '1rem' }} noValidate>
-        <p className="aviso-faixa">Modo simulação: nenhum dinheiro real é usado.</p>
+        <p className="aviso-faixa">{testnet ? 'Testnet da Binance: ordens de verdade com dinheiro fictício.' : 'Modo simulação: nenhum dinheiro real é usado.'}</p>
         <fieldset className="estrategias">
           <legend className="rotulo">Estratégia</legend>
           {estrategias.map((s) => (
@@ -61,9 +72,10 @@ export default function Iniciar({ aberto, aoFechar, estrategias, aoConcluir }) {
           {campo('usdt', 'USDT reservado para compras', 'Sugerido: BTC × preço atual. Você pode mudar.', { chave: 'usdt', erro: 'usdt_reservado', aoMudar: (v) => { setEditouUsdt(true); setF((x) => ({ ...x, usdt: v })) } })}
         </div>
         {campo('espaco', 'Espaçamento da grade (%)', 'Distância entre uma ordem e outra. Padrão: 1%.', { chave: 'espaco', erro: 'espaco' })}
+        {entra.length > 0 && <p className="aviso-faixa" role="status">Aporte: o robô vai pegar mais {entra.join(' e ')} da sua conta. Entra como capital, não como lucro.</p>}
         {erros._geral && <div className="aviso-faixa mau" role="alert">{erros._geral}</div>}
         <div className="linha-btn">
-          <button type="submit" className="btn primario" disabled={enviando}>{enviando ? 'Iniciando…' : 'Iniciar em simulação'}</button>
+          <button type="submit" className="btn primario" disabled={enviando}>{enviando ? 'Iniciando…' : testnet ? 'Iniciar na Testnet' : 'Iniciar em simulação'}</button>
           <button type="button" className="btn" onClick={aoFechar}>Cancelar</button>
         </div>
       </form>

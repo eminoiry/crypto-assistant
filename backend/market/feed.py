@@ -4,6 +4,7 @@ import asyncio
 import json
 import ssl
 import time
+import traceback
 
 import certifi
 import httpx
@@ -36,8 +37,8 @@ def _conectar_padrao(url):
     return websockets.connect(url, ssl=ssl.create_default_context(cafile=certifi.where()))
 
 
-def baixar_historico(simbolo: str, intervalo: str, limite: int = 500, cliente=httpx) -> list[candles.Vela]:
-    r = cliente.get(REST, params={"symbol": simbolo, "interval": intervalo, "limit": limite}, timeout=15)
+def baixar_historico(simbolo: str, intervalo: str, limite: int = 500, cliente=httpx, url: str = REST) -> list[candles.Vela]:
+    r = cliente.get(url, params={"symbol": simbolo, "interval": intervalo, "limit": limite}, timeout=15)
     r.raise_for_status()
     return [candles.de_rest(simbolo, intervalo, linha) for linha in r.json()]
 
@@ -65,13 +66,13 @@ class Gravador:
         candles.salvar(self._con, [vela])
 
 
-def url_stream(simbolos: list[str], intervalos: list[str]) -> str:
-    return WS + "/".join(f"{s.lower()}@kline_{i}" for s in simbolos for i in intervalos)
+def url_stream(simbolos: list[str], intervalos: list[str], base: str = WS) -> str:
+    return base + "/".join(f"{s.lower()}@kline_{i}" for s in simbolos for i in intervalos)
 
 
 class Feed:
-    def __init__(self, simbolos, intervalos, ao_receber, conectar=_conectar_padrao, max_idade_s=90, ao_conectar=None, ao_sincronizado=None):
-        self.simbolos, self.intervalos = simbolos, intervalos
+    def __init__(self, simbolos, intervalos, ao_receber, conectar=_conectar_padrao, max_idade_s=90, ao_conectar=None, ao_sincronizado=None, ws=WS):
+        self.simbolos, self.intervalos, self.ws = simbolos, intervalos, ws
         self.ao_receber = ao_receber          # função chamada com cada Vela
         self.ao_conectar = ao_conectar        # chamado a cada conexão bem-sucedida (ex.: preencher buracos)
         self.ao_sincronizado = ao_sincronizado  # roda na thread do loop, depois do preenchimento do histórico
@@ -88,7 +89,7 @@ class Feed:
     async def rodar(self, espera_max_s: float = 30):
         """Roda para sempre; ao cair, espera (1s, 2s, 4s... até o máximo) e reconecta."""
         espera = 1.0
-        url = url_stream(self.simbolos, self.intervalos)
+        url = url_stream(self.simbolos, self.intervalos, self.ws)
         while True:
             try:
                 async with self._conectar(url) as ws:
@@ -101,6 +102,7 @@ class Feed:
                         try:
                             self.ao_sincronizado()
                         except Exception as e:   # bug nosso, não queda de rede
+                            traceback.print_exception(e)
                             self.ultimo_erro_callback = e
                     async for texto in ws:
                         self.ultima_msg = time.monotonic()
@@ -109,6 +111,7 @@ class Feed:
                             try:
                                 self.ao_receber(vela)
                             except Exception as e:  # bug nosso não é queda de rede: não reconecta
+                                traceback.print_exception(e)
                                 self.ultimo_erro_callback = e
             except asyncio.CancelledError:
                 raise

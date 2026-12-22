@@ -18,7 +18,7 @@ def test_decimal_ida_e_volta():
     database.iniciar(con)
     valor = Decimal("0.00012345")
     con.execute("INSERT INTO settings VALUES ('x', ?)", (str(valor),))
-    lido = database.para_decimal(con.execute("SELECT valor FROM settings").fetchone()[0])
+    lido = Decimal(con.execute("SELECT valor FROM settings").fetchone()[0])
     assert lido == valor
 
 

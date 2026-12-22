@@ -82,7 +82,9 @@ def test_parar_tudo_cancela_e_nova_operacao_mantem_o_acumulado_e_troca_de_estrat
     assert pedir(con, robo, dados={**PEDIDO, "estrategia": "spqvj", "qtd": "0.2", "usdt_reservado": "9000"}) == "ok"
     n = robo.grid
     assert n.estrategia == "spqvj" and n is not g and n.estado == gb.OPERANDO
-    assert n.ciclos_total() == ciclos and (n.base_total0, n.quote_total0) == totais and n.operacao_id == g.operacao_id + 1
+    assert n.ciclos_total() == ciclos and n.operacao_id == g.operacao_id + 1
+    # o robô tinha vendido toda a moeda: os 0,2 BTC pedidos entram como aporte (capital, não lucro)
+    assert (n.base_total0, n.quote_total0) == (totais[0] + D("0.19998"), totais[1])
     assert Robo.carregar(con).grid.estrategia == "spqvj"
 
 

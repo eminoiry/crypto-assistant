@@ -1,4 +1,4 @@
-"""Interface única de exchange (síncrona de propósito; o motor assíncrono a chama via asyncio.to_thread). As estratégias só conhecem isto (Paper e Binance a implementam)."""
+"""Interface única de exchange (síncrona de propósito; o motor assíncrono busca a conta via asyncio.to_thread). As estratégias só conhecem isto (Paper e Binance a implementam)."""
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -6,6 +6,10 @@ from decimal import Decimal
 
 class ErroOrdem(Exception):
     """Ordem recusada (regra do par, saldo insuficiente...)."""
+
+
+class SemResposta(ErroOrdem):
+    """O pedido foi enviado e não houve confirmação: pode ter sido feito."""
 
 
 @dataclass(frozen=True)
@@ -73,6 +77,22 @@ class Exchange(ABC):
 
     @abstractmethod
     def cancelar_ordem(self, ordem_id: str) -> Ordem: ...
+
+    def reservar_mercado(self, simbolo, quantidade) -> str | None:
+        """Corretora real: id anotado antes de enviar uma ordem a mercado. Simulação não precisa."""
+        return None
+
+    def sem_desfecho(self, simbolo: str) -> bool:
+        """Há ordem nossa que ainda pode executar?"""
+        return bool(self.ordens_abertas(simbolo))
+
+    def tomar_recuperadas(self) -> list["Ordem"]:
+        """Ordens nossas redescobertas na corretora (resposta perdida, queda) e ainda não entregues ao motor."""
+        return []
+
+    def drenar(self) -> list["Execucao"]:
+        """Execuções que já chegaram e ainda não foram entregues ao motor (só a corretora real tem fila)."""
+        return []
 
     @abstractmethod
     def ordens_abertas(self, simbolo: str | None = None) -> list[Ordem]: ...

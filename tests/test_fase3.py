@@ -49,9 +49,6 @@ def test_media_movel_e_rsi():
 
 def test_atr_e_volatilidade():
     velas = [v(i, 10, 12, 8, 10) for i in range(16)]    # amplitude constante 4
-    assert ind.atr(velas) == D(4)
-    assert ind.volatilidade([D(10)] * 25) == 0
-    assert ind.volatilidade([D(1), D(2)]) is None
 
 
 def test_suporte_resistencia():

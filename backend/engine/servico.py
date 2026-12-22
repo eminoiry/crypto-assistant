@@ -2,8 +2,10 @@
 Telegram é opcional: sem token, só o app recebe os avisos."""
 import asyncio
 import time
+import traceback
 
 from backend.engine import comandos
+from backend.exchange.base import ErroOrdem
 from backend.notifications import central
 from backend.portfolio import painel
 
@@ -26,13 +28,18 @@ async def servir(alvo, feed, tg=None, niveis_padrao="critico,importante", cmd_s=
     from backend.engine.robo import Robo
     robo = alvo if isinstance(alvo, Robo) else Robo(alvo.con, grid=alvo)   # aceita também uma grade avulsa
     con = robo.con
-    estado = {"sem_dados": False, "desde": 0.0, "erro_cb": None, "erros": set()}
+    estado = {"sem_dados": False, "desde": 0.0, "erro_cb": None, "erros": {}}
 
-    def ao_errar(fn, e):   # um aviso por (tarefa, tipo de erro): sem enxurrada
+    def ao_errar(fn, e):   # o registro é sempre; o aviso, no máximo um por hora por (tarefa, tipo de erro)
+        traceback.print_exception(e)
         chave = (getattr(fn, "__name__", "tarefa"), type(e).__name__)
-        if chave not in estado["erros"]:
-            estado["erros"].add(chave)
+        if time.monotonic() - estado["erros"].get(chave, -3600) < 3600:
+            return
+        estado["erros"][chave] = time.monotonic()
+        try:
             robo.evento("critico", "erro_interno", f"Erro interno em {chave[0]} ({chave[1]}). Veja os registros.")
+        except Exception as falha:   # noqa: BLE001 - banco travado ou disco cheio: o laço continua
+            traceback.print_exception(falha)
 
     def comandos_():
         comandos.consumir(robo)
@@ -41,6 +48,8 @@ async def servir(alvo, feed, tg=None, niveis_padrao="critico,importante", cmd_s=
         central.rotear(con, niveis_padrao)
 
     def monitorar():
+        if robo.corretora:
+            robo.vigiar_corretora()
         if robo.grid:
             p = robo.grid.ex.preco(robo.simbolo)
             painel.atualizar_pior_queda(con, robo.grid.patrimonio_em_moeda(p))
@@ -64,15 +73,23 @@ async def servir(alvo, feed, tg=None, niveis_padrao="critico,importante", cmd_s=
     tarefas = [asyncio.create_task(feed.rodar()), asyncio.create_task(_a_cada(cmd_s, comandos_, ao_errar)),
                asyncio.create_task(_a_cada(despacho_s, despachar, ao_errar)),
                asyncio.create_task(_a_cada(monitor_s, monitorar, ao_errar, primeiro=monitor_s))]
+    if robo.corretora:
+        async def corretora():
+            antes = {o.id for o in robo.corretora.ordens_abertas()}      # foto tirada no laço, não na outra thread
+            robo.aplicar(await asyncio.to_thread(robo.buscar, antes))
+        def falhou(fn, e):               # sem resposta é passageiro (os dados ficam velhos e nada é criado)
+            if not isinstance(e, ErroOrdem):
+                ao_errar(fn, e)
+        tarefas.append(asyncio.create_task(_a_cada(3.0, corretora, falhou)))
     if cenario:
         tarefas.append(asyncio.create_task(_a_cada(cenario_s, cenario, ao_errar, primeiro=10.0)))
     if tg:
         tarefas.append(asyncio.create_task(_a_cada(despacho_s, lambda: tg.enviar_pendentes(con), ao_errar)))
-        tarefas.append(asyncio.create_task(tg.polling(con)))
+        async def telegram():
+            await tg.polling(con)
+        tarefas.append(asyncio.create_task(_a_cada(despacho_s, telegram, ao_errar)))
     try:
         await asyncio.gather(*tarefas)
     finally:
         for t in tarefas:
             t.cancel()
-        if robo.grid:
-            robo.grid.salvar()

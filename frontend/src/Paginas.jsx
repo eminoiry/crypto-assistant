@@ -47,11 +47,11 @@ export function Resumo({ e, avancado }) {
   )
 }
 
-export function SemOperacao({ aoIniciar }) {
+export function SemOperacao({ aoIniciar, testnet }) {
   return (
     <section className="cartao" aria-labelledby="h-sem">
       <h2 id="h-sem">Nenhuma operação em andamento</h2>
-      <p className="suave">Escolha a estratégia e quanto do seu Bitcoin o robô pode usar. Tudo em simulação.</p>
+      <p className="suave">Escolha a estratégia e quanto do seu Bitcoin o robô pode usar. {testnet ? 'Tudo com dinheiro fictício, na Testnet.' : 'Tudo em simulação.'}</p>
       <div className="linha-btn"><button className="btn primario" onClick={aoIniciar}>Iniciar operação</button></div>
     </section>
   )
@@ -63,7 +63,7 @@ export function Carteira({ e, avancado }) {
   return (
     <div className="pagina-estreita">
       <section className="cartao" aria-labelledby="h-cart">
-        <header><h2 id="h-cart">Sua carteira</h2><span className="rotulo">Simulação</span></header>
+        <header><h2 id="h-cart">Sua carteira</h2><span className="rotulo">{e.config.modo === 'testnet' ? 'Testnet' : 'Simulação'}</span></header>
         <table className="tabela">
           <thead><tr><th scope="col">Moeda</th><th scope="col">Livre</th><th scope="col">Em ordens</th></tr></thead>
           <tbody>{moedas.map((m) => (
@@ -76,7 +76,7 @@ export function Carteira({ e, avancado }) {
         <section className="cartao" aria-labelledby="h-taxas">
           <h2 id="h-taxas">Taxas pagas</h2>
           <p className="grande-medio">{numero(c.operacao.taxas.equivalente.usdt, 2)}<span className="un"> USDT</span></p>
-          <p className="ajuda">Soma das taxas da operação, em valor de referência. Descontadas do ganho mostrado no início.</p>
+          <p className="ajuda">Soma das taxas de todas as operações, em valor de referência. Descontadas do ganho mostrado no início.</p>
         </section>
       )}
     </div>
@@ -123,8 +123,8 @@ export function Grade({ e, aoCancelarRecompra }) {
         <h2 id="h-gr">Marcos da operação</h2>
         <dl className="metricas">
           <div><dt>Preço de início</dt><dd>{numero(g.p0, 2)}</dd></div>
-          <div><dt>Stop-Loss</dt><dd>{g.sl ? numero(g.sl, 2) : 'Sem'}</dd></div>
-          <div><dt>Stop-Gain</dt><dd>{g.sg ? numero(g.sg, 2) : 'Sem'}</dd></div>
+          <div><dt>Stop-Loss</dt><dd>{g.barra ? numero(g.sl, 2) : 'Sem'}</dd></div>
+          <div><dt>Stop-Gain</dt><dd>{g.barra ? numero(g.sg, 2) : 'Sem'}</dd></div>
           <div><dt>Espaçamento</dt><dd>{numero(Number(g.espaco) * 100, 2)}%</dd></div>
         </dl>
       </section>
@@ -156,7 +156,7 @@ const Manchetes = ({ itens }) => (
   ))}</ul>
 )
 
-// Resumo de 3 linhas no Início (no Avançado, só enquanto não há operação). O relatório completo fica em Cenário (modo Avançado).
+// Resumo de 3 linhas no Início. O relatório completo fica em Cenário (modo Avançado).
 export function ResumoCenario() {
   const { dados } = useConsulta('/cenario', 30000)
   const r = dados?.relatorio
@@ -328,7 +328,7 @@ export function Decisao({ e, executar, confirmar }) {
       <h2 id="h-dec">{ganhou ? 'Meta de ganho atingida' : 'Stop-Loss acionado'}</h2>
       <p className="suave">{ganhou ? 'O robô parou para proteger o seu ganho. O que você quer fazer agora?' : 'O preço caiu até o limite de proteção. O robô parou. O que você quer fazer agora?'}</p>
       {vm?.motivo && (
-        <div className="aviso-faixa"><b>A conversão do lucro foi bloqueada</b> porque a operação ou o total está no negativo.
+        <div className="aviso-faixa"><b>A conversão do lucro foi bloqueada</b> porque {vm.motivo === 'robô pausado' ? 'o robô está pausado' : 'a operação ou o total está no negativo'}.
           {vm.viavel && <div className="linha-btn" style={{ marginTop: '0.6rem' }}>
             <button className="btn" onClick={() => confirmar({ titulo: 'Vender mesmo assim?', texto: `Vende ${numero(vm.qtd, 6)} ${e.carteira.moeda_principal} a mercado. Isso não pode ser desfeito.`, rotulo: 'Vender mesmo assim', perigo: true, acao: () => executar('vender_mesmo_assim', {}, d.operacao_id, null, 'Venda feita.') })}>Vender mesmo assim</button>
           </div>}

@@ -2,6 +2,7 @@
 Roda por relógio (1-2 s), não por tique: com o feed fora do ar também precisa valer (ex.: Pausar)."""
 import json
 import time
+import traceback
 from decimal import Decimal
 
 from backend.exchange.base import ErroOrdem
@@ -10,7 +11,7 @@ EXIGEM_OPERACAO = {"decidir", "vender_mesmo_assim", "aprovar_sg", "recusar_sg", 
 EXIGEM_DADOS_FRESCOS = {"decidir", "vender_mesmo_assim", "aprovar_sg"}   # usam o preço atual
 TIPOS = {"pausar", "retomar", "aprovar_sg", "recusar_sg", "decidir", "vender_mesmo_assim",
          "iniciar", "parar_tudo", "converter_lucro", "cancelar_recompra"}
-DO_ROBO = {"iniciar", "parar_tudo", "converter_lucro"}   # valem mesmo sem grade em andamento
+NAO_REPETIR = {"decidir", "vender_mesmo_assim"}   # podem vender ou comprar a mercado
 
 
 def inserir(con, tipo: str, origem: str, dados: dict | None = None, evento_id: int | None = None, operacao: int | None = None) -> int:
@@ -26,25 +27,26 @@ def inserir(con, tipo: str, origem: str, dados: dict | None = None, evento_id: i
 
 
 def consumir(alvo, preco: Decimal | None = None) -> int:
-    """Aplica os comandos pendentes. `alvo` é um Robô (pode estar sem grade) ou uma grade.
-    Marca 'aplicado' na MESMA transação que salva o estado. Devolve quantos."""
+    """Aplica os comandos pendentes, um por vez. `alvo` é um Robô (pode estar sem grade) ou uma grade.
+    Marca 'aplicado' junto com o estado salvo. Se cair no meio, o comando volta para a fila (um "iniciar" repetido é
+    recusado; "parar tudo" pode repetir), menos os de NAO_REPETIR. Devolve quantos."""
     from backend.engine.robo import Robo
     robo = alvo if isinstance(alvo, Robo) else Robo(alvo.con, grid=alvo)
     con = robo.con
     pend = con.execute("SELECT * FROM comandos WHERE aplicado_ms IS NULL ORDER BY id").fetchall()
-    if not pend:
-        return 0
-    resultados = []
+    marcar = "UPDATE comandos SET aplicado_ms=?, resultado=? WHERE id=?"
     for c in pend:
-        resultados.append((c["id"], _aplicar_robo(robo, c, preco)))
-    agora = int(time.time() * 1000)
-    marcar = lambda cn: cn.executemany("UPDATE comandos SET aplicado_ms=?, resultado=? WHERE id=?",
-                                       [(agora, r, i) for i, r in resultados])
-    if robo.grid:
-        robo.grid.salvar(depois=marcar)
-    else:
-        with con:
-            marcar(con)
+        with robo.atomico():
+            if c["tipo"] in NAO_REPETIR:     # marcado ANTES: uma queda no meio nunca vira uma segunda venda
+                con.execute(marcar, (int(time.time() * 1000), "interrompido: confira o resultado antes de repetir", c["id"]))
+                con.commit()
+            r = _aplicar_robo(robo, c, preco)
+            args = (int(time.time() * 1000), r, c["id"])
+            if robo.grid:
+                robo.grid.salvar(depois=lambda cn: cn.execute(marcar, args))
+            else:
+                with con:
+                    con.execute(marcar, args)
     return len(pend)
 
 
@@ -66,43 +68,34 @@ def _aplicar_robo(robo, c, preco) -> str:
             robo.grid.cancelar_recompra()
             return "ok"
         return _aplicar(robo.grid, c, preco if preco is not None else robo.preco_atual())
-    except ErroOrdem as e:
-        robo.evento("importante", "comando_falhou", f"'{t}' não pôde ser feito: {e}")
+    except (ErroOrdem, KeyError) as e:       # recusa esperada
+        (robo.grid._evento if robo.grid else robo.evento)("importante", "comando_falhou", f"'{t}' não pôde ser feito: {e}")
         return f"falhou: {e}"
-    except Exception as e:   # noqa: BLE001 - bug nosso: marca como feito (não repete) e avisa
-        robo.evento("critico", "erro_interno", f"Erro interno ao aplicar '{t}' ({type(e).__name__}).")
+    except Exception as e:   # noqa: BLE001 - bug nosso: volta ao estado salvo, marca como feito e avisa
+        traceback.print_exception(e)
+        robo.recarregar()
+        robo.evento("critico", "erro_interno", f"Erro interno ao aplicar '{t}' ({type(e).__name__}). Confira o resultado.")
         return f"falhou: {type(e).__name__}"
 
 
 def _aplicar(grid, c, preco: Decimal) -> str:
-    dados = json.loads(c["dados"] or "{}")
-    if c["operacao"] is not None and c["operacao"] != grid.operacao_id:
-        grid._evento("informativo", "comando_rejeitado", f"'{c['tipo']}' era de uma operação antiga e foi ignorado.")
-        return "rejeitado: operação antiga"
-    if c["tipo"] in EXIGEM_DADOS_FRESCOS and not grid.dados_ok():
-        grid._evento("importante", "comando_rejeitado", f"'{c['tipo']}' recusado: dados de mercado velhos. Tente de novo quando voltarem.")
+    t, dados = c["tipo"], json.loads(c["dados"] or "{}")
+    if t in EXIGEM_DADOS_FRESCOS and not grid.dados_ok():
+        grid._evento("importante", "comando_rejeitado", f"'{t}' recusado: dados de mercado velhos. Tente de novo quando voltarem.")
         return "rejeitado: dados velhos"
-    try:
-        t = c["tipo"]
-        if t == "pausar":
-            grid.pausar()
-        elif t == "retomar":
-            grid.retomar_criacao()
-        elif t in ("aprovar_sg", "recusar_sg"):
-            if not hasattr(grid, "responder_proposta"):
-                return "rejeitado: esta estratégia não tem proposta de SG"
-            return grid.responder_proposta(c["evento_id"], t == "aprovar_sg", c["operacao"], preco)
-        elif t == "decidir":
-            grid.decidir(dados["opcao"], preco, confirmado=True)
-        elif t == "vender_mesmo_assim":
-            grid.vender_mesmo_assim(confirmado=True)
-        return "ok"
-    except (ErroOrdem, KeyError) as e:
-        grid._evento("importante", "comando_falhou", f"'{c['tipo']}' não pôde ser feito: {e}")
-        return f"falhou: {e}"
-    except Exception as e:   # noqa: BLE001 - bug nosso: marca como feito (não repete a cada 1,5 s) e avisa
-        grid._evento("critico", "erro_interno", f"Erro interno ao aplicar '{c['tipo']}' ({type(e).__name__}).")
-        return f"falhou: {type(e).__name__}"
+    if t == "pausar":
+        grid.pausar()
+    elif t == "retomar":
+        grid.retomar_criacao()
+    elif t in ("aprovar_sg", "recusar_sg"):
+        if not hasattr(grid, "responder_proposta"):
+            return "rejeitado: esta estratégia não tem proposta de SG"
+        return grid.responder_proposta(c["evento_id"], t == "aprovar_sg", c["operacao"], preco)
+    elif t == "decidir":
+        grid.decidir(dados["opcao"], preco, confirmado=True)
+    elif t == "vender_mesmo_assim":
+        grid.vender_mesmo_assim(confirmado=True)
+    return "ok"
 
 
 def operacao_atual(con) -> int | None:

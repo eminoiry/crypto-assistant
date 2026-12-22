@@ -7,7 +7,7 @@ from decimal import Decimal
 import httpx
 
 from backend.engine.backtest import REGRAS_BTC
-from backend.exchange.paper import PaperExchange
+from backend import exchange
 from backend.strategies import ESTRATEGIAS
 
 ROBO_ATIVO_S = 90          # heartbeat do motor é gravado a cada ~30 s
@@ -101,12 +101,13 @@ def montar(con, cotacao: Cotacao, agora_ms: int | None = None, regras=REGRAS_BTC
 
 def _montar(con, cotacao, agora_ms, regras) -> dict:
     agora_ms = agora_ms or int(time.time() * 1000)
-    ex = PaperExchange.carregar(con, [regras])
+    ex = exchange.carregar(con, regras)
     hb = con.execute("SELECT valor FROM settings WHERE chave='heartbeat'").fetchone()
     robo = {"ativo": bool(hb) and agora_ms - int(hb[0]) <= ROBO_ATIVO_S * 1000,
             "ultimo_sinal_ms": int(hb[0]) if hb else None}
     if ex is None:
         return {"moedas": [], "robo": robo, "operacao": None}
+    regras = ex.regras(regras.simbolo)
     base, quote, simbolo = regras.moeda_base, regras.moeda_cotacao, regras.simbolo
     preco = ex.preco(simbolo)
     brl, brl_velha = cotacao.usdt_brl()

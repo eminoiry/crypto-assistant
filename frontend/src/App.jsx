@@ -39,6 +39,7 @@ export default function App() {
 
   if (!e) return <main className="miolo"><Esqueleto erro={erro} /></main>
   const g = e.grade, op = e.carteira.operacao, ativo = e.carteira.robo.ativo
+  const testnet = e.config.modo === 'testnet'
   const naoLidos = (avisos ?? []).filter((a) => !a.lida).length
   const itens = avancado ? [...BASICO.slice(0, 3), ...AVANCADO, BASICO[3]] : BASICO
   const detalheRobo = avancado
@@ -70,7 +71,10 @@ export default function App() {
       <div className="coluna">
         <header className="topo">
           <h1>{titulo}</h1>
-          <EstadoRobo ativo={ativo} detalhe={e.robo_detalhe} clicavel={detalheRobo} />
+          <div className="topo-estado">
+            {testnet && <span className="pilula testnet">Testnet</span>}
+            <EstadoRobo ativo={ativo} detalhe={e.robo_detalhe} clicavel={detalheRobo} />
+          </div>
         </header>
 
         <main className="miolo" id="conteudo" tabIndex={-1} key={caminho}>
@@ -90,7 +94,7 @@ export default function App() {
                   {avancado && op && <div className="o8"><Curva moeda={e.carteira.moeda_principal} /></div>}
                 </div>
                 <div className="inicio-lateral">
-                  <div className="o2">{op ? <Resumo e={e} avancado={avancado} /> : <SemOperacao aoIniciar={() => setDlg('iniciar')} />}</div>
+                  <div className="o2">{op ? <Resumo e={e} avancado={avancado} /> : <SemOperacao testnet={testnet} aoIniciar={() => setDlg('iniciar')} />}</div>
                   {!op && <div className="o9"><ResumoCenario /></div>}
                   <div className="o3"><Protecao g={g} /></div>
                   {avancado && <div className="o7"><Risco e={e} /></div>}
@@ -127,7 +131,7 @@ export default function App() {
 
       <PilhaAvisos avisos={avisos} abrir={async (a) => { ir('/avisos'); await post(`/notificacoes/${a.id}/lida`); atualizarAvisos() }} />
 
-      <Iniciar aberto={dlg === 'iniciar'} aoFechar={() => setDlg(null)} estrategias={e.estrategias} aoConcluir={(m) => { setDlg(null); setToast(m); atualizar() }} />
+      <Iniciar testnet={testnet} aberto={dlg === 'iniciar'} aoFechar={() => setDlg(null)} estrategias={e.estrategias} aoConcluir={(m) => { setDlg(null); setToast(m); atualizar() }} />
       <Confirmar dados={dlg?.confirmar} aoFechar={() => setDlg(null)} />
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
@@ -187,7 +191,7 @@ function EstadoRobo({ ativo, detalhe, clicavel }) {
       <button className={`pilula estado ${ativo ? 'bom' : 'ruim'}`} aria-expanded={aberto} aria-controls="janela-robo" onClick={() => setAberto(!aberto)}>{rotulo}</button>
       <div className="janela" id="janela-robo" role="dialog" aria-label="Estado do robô" data-aberto={aberto || undefined}>
           <dl className="chave-valor">
-            <dt>Modo</dt><dd>{detalhe.modo === 'paper' ? 'Simulação' : 'Conta real'}</dd>
+            <dt>Modo</dt><dd>{detalhe.modo === 'testnet' ? 'Testnet da Binance' : 'Simulação'}</dd>
             <dt>Último sinal do robô</dt><dd>{hora(detalhe.ultimo_sinal_ms)}</dd>
             <dt>Dados de mercado</dt><dd>{mercadoOk ? 'Chegando' : 'Sem dados recentes'}</dd>
             <dt>Última vela recebida</dt><dd>{hora(detalhe.ultima_vela_ms)}</dd>

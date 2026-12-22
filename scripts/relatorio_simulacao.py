@@ -1,4 +1,4 @@
-"""Relatório da simulação ao vivo. Uso: python scripts/relatorio_simulacao.py [--db data/simulacao.db]"""
+"""Relatório da simulação ao vivo. Uso: python scripts/relatorio_simulacao.py [--db caminho]  (padrão: data/assistente.db, o da simulação)"""
 import argparse, os, sys, datetime
 from decimal import Decimal as D
 
@@ -8,7 +8,7 @@ from backend.engine.backtest import REGRAS_BTC
 from backend.exchange.paper import PaperExchange
 from backend.strategies import ESTRATEGIAS
 
-a = argparse.ArgumentParser(); a.add_argument("--db", default="data/simulacao.db"); db = a.parse_args().db
+a = argparse.ArgumentParser(); a.add_argument("--db", default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data/assistente.db")); db = a.parse_args().db
 con = database.conectar(db)
 ex = PaperExchange.carregar(con, [REGRAS_BTC]); g = ESTRATEGIAS[con.execute("SELECT estrategia FROM bot_state WHERE id=1").fetchone()[0]].restaurar(ex, con, "BTCUSDT")
 t = lambda ms: datetime.datetime.fromtimestamp(ms / 1000).strftime("%Y-%m-%d %H:%M")

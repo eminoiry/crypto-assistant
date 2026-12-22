@@ -2,7 +2,7 @@
 // Comum sai em 10 s, crítico em 60 s; erro só sai quando é fechado ou aberto. No máximo 5 na tela.
 export const MAX = 5
 // Falhas de conexão e de envio de ordens. É só da tela: os níveis do robô (e o filtro do Telegram) não mudam.
-const ERROS = new Set(['feed_sem_dados', 'erro_interno', 'comando_falhou'])
+const ERROS = new Set(['feed_sem_dados', 'erro_interno', 'comando_falhou', 'corretora_divergente', 'corretora_sem_resposta', 'conversao_falhou'])
 const TEMPO = { erro: 0, critico: 60000, info: 10000 }
 const NOME = { erro: 'Erro', critico: 'Crítico', importante: 'Importante', informativo: 'Informativo' }
 

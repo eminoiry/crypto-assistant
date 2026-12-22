@@ -83,8 +83,8 @@ def test_comando_montado_com_o_campo_da_api_e_aplicado_nao_rejeitado_como_antigo
 
 def test_sugestao_de_usdt_e_carteira_simulada(api):
     c, con = api
-    assert c.get("/sugestao", params={"qtd": "0.3"}).json() == {"qtd": "0.3", "usdt_reservado": "15000", "espaco": "0.01"}
-    assert c.get("/sugestao").json() == {"qtd": "0.300", "usdt_reservado": "15000", "espaco": "0.01"}   # 60% de 0,5 BTC
+    assert c.get("/sugestao", params={"qtd": "0.3"}).json() == {"qtd": "0.3", "usdt_reservado": "15000", "espaco": "0.01", "aporte": {"btc": None, "usdt": None}}
+    assert c.get("/sugestao").json() == {"qtd": "0.300", "usdt_reservado": "15000", "espaco": "0.01", "aporte": {"btc": None, "usdt": None}}   # 60% de 0,5 BTC
     assert c.get("/sugestao", params={"qtd": "0"}).status_code == 422
     assert c.put("/config/carteira-paper", json={"BTC": "1", "USDT": "30000"}).json() == {"BTC": "1", "USDT": "30000"}
     c.post("/operacao/iniciar", json={**PEDIDO, "qtd": "0.6", "usdt_reservado": "30000"}); motor(con)

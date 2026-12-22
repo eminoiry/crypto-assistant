@@ -1,5 +1,7 @@
 from decimal import Decimal as D
 import pytest
+
+from backend.engine.robo import Robo, montar_feed
 from backend.db import database
 from backend.exchange.base import RegrasPar, ErroOrdem
 from backend.exchange.paper import PaperExchange
@@ -36,11 +38,11 @@ def test_sem_usdt_nao_inicia():
 
 def test_ciclo_completo_sobe_e_desce_sobra_moeda():
     ex, g = novo()
-    base0 = g.moeda_total()
+    base0 = g.base_robo
     g.tick(D("52500")); assert g.invariante_ok()    # vende +1, recompra em P0
     g.tick(D("50000")); assert g.invariante_ok()    # recompra executada
     assert g.ciclos == 1
-    assert g.moeda_total() > base0                   # mais moeda que no início
+    assert g.base_robo > base0                   # mais moeda que no início
     assert g.taxas["BTC"] > 0 and g.taxas["USDT"] > 0
 
 
@@ -143,12 +145,11 @@ def test_backtest_lateral_ganha_moeda_e_caminho_das_velas():
     assert r["ciclos"] >= 4 and r["ganho_vs_segurar_em_moeda"] > 0 and r["ganho_vs_tudo_em_moeda"] > 0
 
 
-def test_runner_move_preco_e_salva():
-    from backend.engine.runner import RunnerPaper
+def test_vela_ao_vivo_move_o_preco_e_salva():
     from backend.market.candles import Vela
     con = database.conectar(":memory:"); database.iniciar(con)
     ex, g = novo(con=con)
-    r = RunnerPaper(g)
+    r = Robo(con, grid=g)
     r.ao_vela(Vela("BTCUSDT", "5m", 1, D(1), D(1), D(1), D("52500"), D(1)))   # outro intervalo: ignora
     assert g.ciclos == 0 and g.niveis[1].ordem
     r.ao_vela(Vela("BTCUSDT", "1m", 2, D(1), D(1), D(1), D("52500"), D(1)))
@@ -261,7 +262,6 @@ def test_recompra_limite_entra_na_contabilidade_e_no_banco():
 
 def test_pipeline_ao_vivo_feed_grava_move_o_grid_e_bloqueia_com_dados_velhos(tmp_path):
     import asyncio, json
-    from backend.engine.runner import montar_paper
     from backend.market import candles
     from tests.test_fase3 import WsFalso
     caminho = str(tmp_path / "p.db")
@@ -269,7 +269,7 @@ def test_pipeline_ao_vivo_feed_grava_move_o_grid_e_bloqueia_com_dados_velhos(tmp
     ex, g = novo(con=con)
     msg = json.dumps({"data": {"e": "kline", "k": {"s": "BTCUSDT", "i": "1m", "t": 1, "o": "1", "h": "1",
                       "l": "1", "c": "52500", "v": "1", "x": True}}})
-    feed = montar_paper(caminho, g, conectar=lambda url: WsFalso([msg]), sincronizar_fn=lambda *a: None)
+    feed = montar_feed(Robo(con, grid=g), caminho, conectar=lambda url: WsFalso([msg]), sincronizar_fn=lambda *a: None)
     assert g.dados_ok() is False                       # nada recebido ainda: feed não está atualizado
     async def t():
         task = asyncio.create_task(feed.rodar()); await asyncio.sleep(0.2); task.cancel()
@@ -359,7 +359,6 @@ def test_retomada_apos_queda_do_robo_da_o_mesmo_resultado_de_nao_cair():
 
 def test_queda_de_conexao_no_meio_e_reconexao_continuam_o_grid(tmp_path):
     import asyncio, json
-    from backend.engine.runner import montar_paper
     from tests.test_fase3 import WsFalso
     caminho = str(tmp_path / "q.db")
     con = database.conectar(caminho); database.iniciar(con)
@@ -370,7 +369,7 @@ def test_queda_de_conexao_no_meio_e_reconexao_continuam_o_grid(tmp_path):
     def conectar(url):
         tentativas.append(1)
         return WsFalso([msg(60000, "52500")], falha=True) if len(tentativas) == 1 else WsFalso([msg(120000, "50400")])
-    feed = montar_paper(caminho, g, conectar=conectar, sincronizar_fn=lambda *a: None)
+    feed = montar_feed(Robo(con, grid=g), caminho, conectar=conectar, sincronizar_fn=lambda *a: None)
     async def t():
         task = asyncio.create_task(feed.rodar(espera_max_s=0.01)); await asyncio.sleep(1.6); task.cancel()
     asyncio.run(t())
@@ -380,7 +379,6 @@ def test_queda_de_conexao_no_meio_e_reconexao_continuam_o_grid(tmp_path):
 
 def test_queda_de_conexao_repassa_a_vela_perdida_pelo_grid(tmp_path):
     import asyncio, json
-    from backend.engine.runner import montar_paper
     from backend.market import candles
     from backend.market.candles import Vela
     from tests.test_fase3 import WsFalso
@@ -397,7 +395,7 @@ def test_queda_de_conexao_repassa_a_vela_perdida_pelo_grid(tmp_path):
     def conectar(url):
         n.append(1)
         return WsFalso([msg(60000, "52500")], falha=True) if len(n) == 1 else WsFalso([msg(180000, "50100")])
-    feed = montar_paper(caminho, g, conectar=conectar, sincronizar_fn=sinc)
+    feed = montar_feed(Robo(con, grid=g), caminho, conectar=conectar, sincronizar_fn=sinc)
     async def t():
         task = asyncio.create_task(feed.rodar(espera_max_s=0.01)); await asyncio.sleep(1.8); task.cancel()
     asyncio.run(t())

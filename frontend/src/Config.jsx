@@ -42,8 +42,8 @@ export default function Config({ config, aoMudar, avisar, tema, definirTema }) {
     <div className="pagina-estreita">
       <section className="cartao" aria-labelledby="h-modo">
         <h2 id="h-modo">Modo</h2>
-        <div className="chave"><div><div className="forte">Simulação</div><div className="ajuda">Modo atual. Nenhum dinheiro real.</div></div><span className="pilula">Ativo</span></div>
-        <div className="chave"><div><div className="forte suave">Conta real</div><div className="ajuda">Disponível na Fase 11, depois dos testes na Binance.</div></div><span className="pilula suave">Em breve</span></div>
+        <div className="chave"><div><div className="forte">{config.modo === 'testnet' ? 'Testnet da Binance' : 'Simulação'}</div><div className="ajuda">Modo atual. Nenhum dinheiro real. Para trocar, mude <code>TRADING_MODE</code> no <code>.env</code> e reinicie.</div></div><span className="pilula">Ativo</span></div>
+        <div className="chave"><div><div className="forte suave">Conta real</div><div className="ajuda">Só depois da revisão de segurança (Fase 12).</div></div><span className="pilula suave">Em breve</span></div>
       </section>
 
       <section className="cartao" aria-labelledby="h-lucro">
@@ -88,11 +88,12 @@ export default function Config({ config, aoMudar, avisar, tema, definirTema }) {
         </div>
       </section>
 
-      <section className="cartao" aria-labelledby="h-cart">
-        <h2 id="h-cart">Carteira simulada</h2>
-        <dl className="chave-valor"><dt>BTC</dt><dd>{config.carteira_paper.BTC}</dd><dt>USDT</dt><dd>{config.carteira_paper.USDT}</dd></dl>
-        <p className="ajuda">Só pode mudar antes da primeira operação.</p>
-      </section>
+      {config.modo !== 'testnet' && (
+        <section className="cartao" aria-labelledby="h-cart">
+          <h2 id="h-cart">Carteira simulada</h2>
+          <dl className="chave-valor"><dt>BTC</dt><dd>{config.carteira_paper.BTC}</dd><dt>USDT</dt><dd>{config.carteira_paper.USDT}</dd></dl>
+        </section>
+      )}
     </div>
   )
 }
