@@ -24,7 +24,8 @@ Voltar: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 
 ## Segurança
 
-- Sem login. Só para a própria máquina: uvicorn em `127.0.0.1`.
+- Sem `APP_SENHA`: sem login, só para a própria máquina (uvicorn em `127.0.0.1`).
+- Com `APP_SENHA` (D-040): senha HTTP Basic em tudo, qualquer nome de usuário; abre na rede com `--host 0.0.0.0`. O pedido que muda algo precisa vir da própria página. Sem HTTPS: só rede de casa.
 - `TrustedHostMiddleware`: só `127.0.0.1` e `localhost` (contra DNS rebinding).
 - `so_desta_maquina`: pedido que não é GET/HEAD com `Origin` de outro host recebe 403.
 - Não abrir CORS nem escutar em outro endereço.

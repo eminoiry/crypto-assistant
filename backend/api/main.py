@@ -1,14 +1,16 @@
 """API interna (FastAPI), fina de propósito: LÊ avisos e INSERE comandos. Quem altera o robô é só o motor.
 Escuta só em 127.0.0.1 (uvicorn --host 127.0.0.1). Autenticação entra na Fase 12."""
+import base64
 import json
+import os
+import secrets
 from decimal import ROUND_FLOOR, Decimal
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
@@ -25,14 +27,30 @@ from backend.portfolio import painel
 
 app = FastAPI(title="Assistente de Trading")
 LOCAIS = ["127.0.0.1", "localhost"]
-# Sem login até a Fase 12: recusa outro nome de host (DNS rebinding) e pedido vindo de página de outro site.
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOCAIS)
+def _senha_certa(cabecalho: str, senha: str) -> bool:
+    try:
+        tipo, dado = cabecalho.split(" ", 1)
+        recebida = base64.b64decode(dado).split(b":", 1)[1]      # o nome de usuário não importa
+    except (ValueError, IndexError):
+        return False
+    return tipo.lower() == "basic" and secrets.compare_digest(recebida, senha.encode())
 
 
+# Sem senha: só a própria máquina. Com APP_SENHA (D-040): abre na rede de casa e pede a senha em tudo.
+# Nos dois casos recusa pedido que muda algo vindo de página de outro site (e, sem senha, outro nome de host).
 @app.middleware("http")
 async def so_desta_maquina(pedido: Request, seguir):
-    origem = pedido.headers.get("origin")
-    if pedido.method not in ("GET", "HEAD") and origem is not None and urlsplit(origem).hostname not in LOCAIS:
+    senha = os.getenv("APP_SENHA", "")
+    origem, host = pedido.headers.get("origin"), pedido.headers.get("host", "")
+    if senha:
+        if not _senha_certa(pedido.headers.get("authorization", ""), senha):
+            return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="Assistente", charset="UTF-8"'})
+        outra = origem is not None and urlsplit(origem).netloc != host
+    else:
+        if urlsplit("//" + host).hostname not in LOCAIS:
+            return PlainTextResponse("Invalid host header", status_code=400)
+        outra = origem is not None and urlsplit(origem).hostname not in LOCAIS
+    if pedido.method not in ("GET", "HEAD") and outra:
         return JSONResponse({"detail": "origem não permitida"}, status_code=403)
     return await seguir(pedido)
 _cotacao = painel.Cotacao()   # cache compartilhado entre pedidos

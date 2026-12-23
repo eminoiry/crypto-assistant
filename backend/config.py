@@ -22,6 +22,7 @@ class Config:
     telegram_chat_id: str = field(default="", repr=False)
     binance_key: str = field(default="", repr=False)
     binance_secret: str = field(default="", repr=False)
+    saude_horas: float = 0.0       # resumo de saúde no Telegram a cada N horas (0 = desligado)
 
 
 def carregar() -> Config:
@@ -43,4 +44,5 @@ def carregar() -> Config:
         telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID", ""),
         binance_key=os.getenv("BINANCE_API_KEY", "").strip(),
         binance_secret=os.getenv("BINANCE_API_SECRET", "").strip(),
+        saude_horas=float(os.getenv("SAUDE_HORAS") or 0),
     )

@@ -11,7 +11,7 @@ O objetivo medido é ganho **em moeda (BTC)**, não em USDT. Decisões do usuár
 
 ## Processo
 
-`scripts/rodar_robo.py` sobe tudo em um só processo e um só laço asyncio: motor (`backend/engine/servico.py` `servir`) e API + tela (uvicorn em `127.0.0.1:8000`).
+`scripts/rodar_robo.py` sobe tudo em um só processo e um só laço asyncio: motor (`backend/engine/servico.py` `servir`) e API + tela (uvicorn em `127.0.0.1:8000`; `--host 0.0.0.0` só com senha).
 A API só lê o banco e insere pedidos. Só o motor altera o robô.
 
 ## Mapa de módulos
@@ -97,7 +97,7 @@ Chaves de `settings`:
 8. O Stop-Loss não vende. A venda depois dele depende do usuário.
 9. `Decimal` sempre; nunca float em quantia. A API devolve números como texto (`painel._texto`).
 10. Ordens e pedidos assinados só vão à Testnet (`binance.REST` fixo). A Binance de produção só fornece dado público.
-11. API só em `127.0.0.1` e sem login: não expor ([segurança](docs/arquitetura/api-e-tela.md#segurança)).
+11. API só em `127.0.0.1` sem login; na rede de casa só com `APP_SENHA` (D-040); nunca na internet ([segurança](docs/arquitetura/api-e-tela.md#segurança)).
 12. Migração antiga não se edita; só se acrescenta em `MIGRACOES`.
 13. Um banco é de um modo só (`rodar_robo.py` recusa misturar).
 14. Segredos ficam no `.env`; erros e logs não levam chave nem token.

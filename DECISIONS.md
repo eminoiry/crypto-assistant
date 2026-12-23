@@ -43,6 +43,7 @@ Só o que foge do convencional ou define o robô. A palavra mais recente vence, 
 | D-037 | "Vender mesmo assim" não mexe na moeda parada | vigente | [dinheiro-e-estrategias](docs/decisoes/dinheiro-e-estrategias.md) |
 | D-038 | Só Sem IA ou Gemini; Haiku removido por enquanto | vigente | [seguranca-e-avisos](docs/decisoes/seguranca-e-avisos.md) |
 | D-039 | No celular, Básico/Avançado fica nos Ajustes | vigente | [interface](docs/decisoes/interface.md) |
+| D-040 | Rodar na rede de casa só com senha; resumo de saúde no Telegram | vigente | [segurança e avisos](docs/decisoes/seguranca-e-avisos.md) |
 
 ## Substituídas (não voltar)
 

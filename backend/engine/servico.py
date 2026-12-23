@@ -24,7 +24,21 @@ async def _a_cada(segundos, fn, ao_errar, primeiro=0.0):
         await asyncio.sleep(segundos)
 
 
-async def servir(alvo, feed, tg=None, niveis_padrao="critico,importante", cmd_s=1.5, despacho_s=2.0, monitor_s=30.0, cenario=None, cenario_s=3.0):
+def resumo_saude(robo, feed, desde_s: float) -> str:
+    """Mensagem periódica: está vivo? Sem saldo nem valores (vai para o Telegram)."""
+    g, agora = robo.grid, int(time.time() * 1000)
+    criticos = robo.con.execute("SELECT COUNT(*) FROM events WHERE nivel='critico' AND tempo_ms > ?", (agora - 3600_000,)).fetchone()[0]
+    linhas = [f"Saúde: robô ligado há {desde_s / 3600:.0f} h ({robo.modo}).",
+              "Preço chegando: sim." if feed.atualizado() else "Preço chegando: NÃO.",
+              "Sem operação." if g is None else
+              f"Operação: {g.estado}{', pausado' if g.pausado else ''}. Ordens abertas: {sum(1 for n in g.niveis.values() if n.ordem)}. Ciclos: {g.ciclos}."]
+    if robo.corretora:
+        linhas.append("Binance respondendo: sim." if robo.corretora.recente() else "Binance respondendo: NÃO.")
+    linhas.append(f"Avisos críticos na última hora: {criticos}.")
+    return "\n".join(linhas)
+
+
+async def servir(alvo, feed, tg=None, niveis_padrao="critico,importante", cmd_s=1.5, despacho_s=2.0, monitor_s=30.0, cenario=None, cenario_s=3.0, saude_horas=0.0):
     from backend.engine.robo import Robo
     robo = alvo if isinstance(alvo, Robo) else Robo(alvo.con, grid=alvo)   # aceita também uma grade avulsa
     con = robo.con
@@ -88,6 +102,11 @@ async def servir(alvo, feed, tg=None, niveis_padrao="critico,importante", cmd_s=
         async def telegram():
             await tg.polling(con)
         tarefas.append(asyncio.create_task(_a_cada(despacho_s, telegram, ao_errar)))
+        if saude_horas > 0:     # a primeira sai 1 min depois de ligar: também avisa que o robô reiniciou
+            ligado = time.monotonic()
+            async def saude():
+                await tg.enviar(resumo_saude(robo, feed, time.monotonic() - ligado))
+            tarefas.append(asyncio.create_task(_a_cada(saude_horas * 3600, saude, ao_errar, primeiro=60.0)))
     try:
         await asyncio.gather(*tarefas)
     finally:

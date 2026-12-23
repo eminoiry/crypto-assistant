@@ -32,8 +32,11 @@ def preparar_testnet(cfg, con):
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("--porta", type=int, default=8000)
+    a.add_argument("--host", default="127.0.0.1", help="0.0.0.0 abre na rede de casa (exige APP_SENHA)")
     args = a.parse_args()
     cfg = carregar()
+    if args.host != "127.0.0.1" and len(os.getenv("APP_SENHA", "")) < 8:
+        sys.exit("Para abrir na rede, defina APP_SENHA (8 caracteres ou mais) no .env.")
     con = database.conectar(cfg.db_path); database.iniciar(con)
     if cfg.trading_mode == "real":
         sys.exit("O modo real ainda não existe. Use TRADING_MODE=paper ou testnet.")
@@ -53,7 +56,7 @@ def main():
     feed = montar_feed(robo, cfg.db_path, **({"rest": binance.REST_VELAS, "ws": binance.WS} if corretora else {}))
     retomar(robo, int(time.time() * 1000))
     tg = Telegram(cfg.telegram_token, cfg.telegram_chat_id) if cfg.telegram_token and cfg.telegram_chat_id else None
-    web = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=args.porta, log_level="warning"))
+    web = uvicorn.Server(uvicorn.Config(app, host=args.host, port=args.porta, log_level="warning"))
     web.capture_signals = contextlib.nullcontext   # quem trata Ctrl+C e SIGTERM é este script
 
     async def gerar_cenario():
@@ -64,7 +67,7 @@ def main():
         parar = asyncio.Event()
         for sinal in (signal.SIGINT, signal.SIGTERM):
             asyncio.get_running_loop().add_signal_handler(sinal, parar.set)
-        motor = asyncio.create_task(servir(robo, feed, tg, cfg.telegram_niveis, cenario=gerar_cenario))
+        motor = asyncio.create_task(servir(robo, feed, tg, cfg.telegram_niveis, cenario=gerar_cenario, saude_horas=cfg.saude_horas))
         site = asyncio.create_task(web.serve())
         print(f"Pronto: http://127.0.0.1:{args.porta}  (modo {cfg.trading_mode}). Ctrl+C para parar.", flush=True)
         fim, _ = await asyncio.wait({motor, site, asyncio.create_task(parar.wait())}, return_when=asyncio.FIRST_COMPLETED)

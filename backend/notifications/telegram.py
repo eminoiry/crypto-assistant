@@ -60,6 +60,10 @@ class Telegram:
         return res if tipo == "ok" else None
 
     # ---------- saída ----------
+    async def enviar(self, texto: str) -> None:
+        """Mensagem solta, fora da fila de avisos: se a rede falhar, perde-se (a próxima vem depois)."""
+        await self._chamar("sendMessage", chat_id=self.chat_id, text=texto)
+
     async def enviar_pendentes(self, con) -> int:
         """Envia a fila. Queda de rede NÃO gasta tentativa: espera com backoff (até 5 min) e tenta de novo.
         Só desiste de um aviso depois de 24 h ou de 5 erros HTTP (bot bloqueado, chat errado)."""

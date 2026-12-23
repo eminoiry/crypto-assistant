@@ -146,3 +146,7 @@ Números com espaçamento de 1%.
 ## Fica para a Fase 12
 Chave simulação/conta real com palavra de confirmação, limite de valor por operação e a taxa da conta real (inclusive desconto em BNB).
 
+
+## Rodar na rede de casa (servidor)
+
+Com `APP_SENHA` no `.env`, `python scripts/rodar_robo.py --host 0.0.0.0` abre a tela em `http://ip-do-servidor:8000` e pede a senha (o usuário pode ser qualquer um). `SAUDE_HORAS=1` manda um resumo de hora em hora no Telegram; se ele parar de chegar, o robô ou a internet caiu. Não exponha na internet. Não ligue dois robôs na mesma conta da Testnet nem no mesmo bot.

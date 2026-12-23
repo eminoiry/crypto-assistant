@@ -1,7 +1,7 @@
 """Os testes nunca herdam o modo nem as chaves do .env (load_dotenv não sobrescreve o que já está definido)."""
 import os
 
-os.environ.update(TRADING_MODE="paper", BINANCE_API_KEY="", BINANCE_API_SECRET="")
+os.environ.update(TRADING_MODE="paper", BINANCE_API_KEY="", BINANCE_API_SECRET="", APP_SENHA="")
 
 from starlette.testclient import TestClient
 

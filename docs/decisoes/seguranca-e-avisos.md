@@ -55,3 +55,12 @@
 - **Onde:** backend/news/calendario.py; backend/news/calendario_fixo.json
 - **Não fazer:** Fonte não oficial: não depender dela sem a reserva. Lista fixa só tem o Fed; atualizar uma vez por ano. O pedido falava em faireconomy.media; o endereço real é nfs.faireconomy.media.
 - **Origem:** 2026-12-22, Fase 9
+
+## D-040 — Servidor de casa com senha e resumo de saúde · vigente
+
+- **Decisão:** com `APP_SENHA` no `.env` e `--host 0.0.0.0`, a tela abre por `ip:porta` na rede de casa e pede a senha em tudo. Sem senha continua só na própria máquina. `SAUDE_HORAS` manda no Telegram um resumo (ligado há quanto, preço chegando, estado, ordens, Binance, avisos críticos), sem saldos. No servidor: a cada 1 hora.
+- **O convencional seria:** túnel SSH ou HTTPS com login de verdade.
+- **Por quê:** "esse notebook eu uso para outras coisas"; "poder acessar via ip-do-servidor:porta e assim monitorar o funcionamento"; "notificações periódicas de saúde do sistema"
+- **Onde:** backend/api/main.py; scripts/rodar_robo.py; backend/engine/servico.py `resumo_saude`
+- **Não fazer:** expor na internet (senha vai sem criptografia e sem limite de tentativas); liberar `--host` sem senha.
+- **Origem:** 2026-12-23
