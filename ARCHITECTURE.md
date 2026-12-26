@@ -47,9 +47,9 @@ Só `rodar_robo.py` e `backtest_periodos.py` têm `__main__`. **Os outros rodam 
 | `testar_testnet.py` | **Cria ordens na Testnet**, inclusive a mercado. |
 | `testar_telegram.py` | **Envia mensagem real no Telegram.** |
 | `telegram_chat_id.py` | Consulta o bot real. |
-| `backtest_periodos.py` | Se faltar, baixa e grava `data/btcusdt_1d.json`; reescreve `RESULTADOS_BACKTEST.md`. |
-| `backtest_spqvj.py` | Imprime; se faltar `data/btcusdt_1d.json`, baixa e grava. |
-| `relatorio_simulacao.py` | Só lê. Usa o banco da configuração (`carregar().db_path`) ou o de `--db`. Só entende banco de **simulação**: com `TRADING_MODE=testnet`, passe `--db data/assistente.db`. |
+| `backtest_periodos.py` | Se faltar, baixa e grava `data/btcusdt_1h.json`; reescreve `RESULTADOS_BACKTEST.md`. |
+| `backtest_spqvj.py` | Imprime; se faltar `data/btcusdt_1h.json`, baixa e grava. |
+| `relatorio_simulacao.py` | Só lê. Usa `data/assistente.db` (o da simulação) ou o de `--db`. Só entende banco de **simulação**. |
 
 ## Fluxo: vela → grade → ordem → banco → tela
 

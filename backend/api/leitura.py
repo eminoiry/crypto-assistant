@@ -117,6 +117,15 @@ def curva(con, maximo: int = 200) -> list[dict]:
     return [dict(l) for l in amostra]
 
 
+def _recompra(g) -> dict | None:
+    """A recompra limite que ainda espera: a tela mostra o valor pronto, sem calcular dinheiro."""
+    if not g.ordem_avulsa:
+        return None
+    o = g.ex.ordem(g.ordem_avulsa)
+    falta = o.quantidade - o.executada
+    return {"preco": o.preco, "quantidade": falta, "valor": o.preco * falta}
+
+
 def estado(con, painel_montado: dict) -> dict:
     """Tudo o que a tela precisa num pedido só."""
     modo = modo_do_banco(con)
@@ -134,7 +143,7 @@ def estado(con, painel_montado: dict) -> dict:
         p = g.ex.preco(g.simbolo)
         out["grade"] = {"estrategia": g.estrategia, "estado": g.estado, "operacao_id": g.operacao_id, "p0": g.p0,
                         "sl": g.sl, "sg": g.sg, "espaco": g.espaco, "pausado": g.pausado, **_marcos(g, p),
-                        "recompra_limite": bool(g.ordem_avulsa)}
+                        "recompra_limite": _recompra(g)}
         op = painel_montado.get("operacao") or {}
         moedas = {m["moeda"]: m for m in painel_montado.get("moedas", [])}
         btc, usdt = moedas.get(g.r.moeda_base), moedas.get(g.r.moeda_cotacao)

@@ -340,7 +340,8 @@ class GridBase:
     def processar(self, execucoes) -> None:
         """Recebe as execuções; só cria a ordem oposta quando a ordem estiver completa."""
         for o in self.ex.tomar_recuperadas():     # sem a linha no histórico, a execução não seria registrada
-            self._registrar_ordem(o)
+            # recuperada: degrau 0 = a mercado, None = limite. No histórico, sem degrau é o que vira "mercado".
+            self._registrar_ordem(o, degrau=None if o.degrau == 0 else 0)
             if o.degrau is None:
                 self._achadas.append(o)
         for o in list(self._achadas):             # o degrau que ficou pendente volta a ser o dono da ordem
@@ -701,12 +702,12 @@ class GridBase:
              "pendente" if acao else None, self.operacao_id))
         return cur.lastrowid
 
-    def _registrar_ordem(self, o):
+    def _registrar_ordem(self, o, degrau=...):
         if self.con is not None:
             self.con.execute(
                 "INSERT INTO orders (id_externo, simbolo, lado, preco, quantidade, status, estrategia, degrau, criado_em)"
                 " VALUES (?,?,?,?,?,?,?,?,?)",
-                (o.id, o.simbolo, o.lado, str(o.preco), str(o.quantidade), o.status, o.estrategia, o.degrau,
+                (o.id, o.simbolo, o.lado, str(o.preco), str(o.quantidade), o.status, o.estrategia, o.degrau if degrau is ... else degrau,
                  int(time.time() * 1000)))
 
     def _registrar_mercado(self, e):

@@ -1,28 +1,30 @@
-# Resultados do backtest (velas diárias, BTC/USDT, 0,3 BTC + USDT = 0,3 × preço inicial, grade 5%)
+# Resultados do backtest (velas de 1 h, BTC/USDT, 0,3 BTC + USDT = 0,3 × preço inicial, grade 1%)
 
 Ganho = patrimônio final − o que teria só segurando, **em BTC**, medido até o FIM do período (se o robô parou antes, segura o que tem). Reinícios não zeram nada.
 'Segurar capital' = 0,3 BTC + USDT parado (numa alta enorme o USDT parado perde muito em BTC). 'Tudo em BTC' = comprar BTC com o USDT no 1º dia e segurar: a comparação mais dura.
-Velas diárias escondem as oscilações do dia: os ciclos reais seriam MAIS que os mostrados aqui.
+Velas de 1 h ainda escondem o que acontece dentro da hora (vários degraus de 1% podem caber numa vela): os ciclos reais seriam outros.
+Com 1%, o Stop-Loss fica a cerca de 4% do início: em "parar", o teste costuma terminar cedo.
+**Leia a coluna 'Terminou':** quando a grade para nos primeiros dias, o ganho do período mede sobretudo a carteira que sobrou parada, não a grade.
 
 | Período | Taxa | Após SL/SG | Preço ini → fim | Ganho vs segurar capital (BTC) | Ganho vs tudo em BTC | Ciclos | Reinícios | Taxas pagas | Pior queda (em BTC) | Pior queda (em USDT) | Terminou |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Alta forte (extremo) (2020-04-01 → 2021-03-31) | 0.10% | parar | 6412 → 58741 | -0.2495 | -0.5168 | 3 | 0 | 4 USDT, 0.00031 BTC | 86.7% | 3.6% | ENCERRADO_SG em 2020-04-29 |
-| Alta forte (extremo) (2020-04-01 → 2021-03-31) | 0.10% | reiniciar | 6412 → 58741 | -0.0160 | -0.2833 | 50 | 8 | 55 USDT, 0.00417 BTC | 48.4% | 24.3% | PAUSADO_SL (sem saldo para reiniciar) em 2021-01-11 |
-| Alta forte (extremo) (2020-04-01 → 2021-03-31) | 0.00% | parar | 6412 → 58741 | -0.2488 | -0.5162 | 3 | 0 | 0 USDT, 0.00000 BTC | 86.6% | 3.8% | ENCERRADO_SG em 2020-04-29 |
-| Alta forte (extremo) (2020-04-01 → 2021-03-31) | 0.00% | reiniciar | 6412 → 58741 | -0.0078 | -0.2751 | 50 | 8 | 0 USDT, 0.00000 BTC | 47.1% | 24.3% | PAUSADO_SL (sem saldo para reiniciar) em 2021-01-11 |
-| Alta moderada (2023-01-01 → 2024-03-31) | 0.10% | parar | 16542 → 71280 | -0.2233 | -0.4537 | 0 | 0 | 5 USDT | 76.2% | 0.1% | ENCERRADO_SG em 2023-01-14 |
-| Alta moderada (2023-01-01 → 2024-03-31) | 0.10% | reiniciar | 16542 → 71280 | -0.0481 | -0.2785 | 36 | 6 | 108 USDT, 0.00319 BTC | 47.8% | 10.3% | operou até o fim |
-| Alta moderada (2023-01-01 → 2024-03-31) | 0.00% | parar | 16542 → 71280 | -0.2232 | -0.4536 | 0 | 0 | 0 USDT | 76.2% | 0.1% | ENCERRADO_SG em 2023-01-14 |
-| Alta moderada (2023-01-01 → 2024-03-31) | 0.00% | reiniciar | 16542 → 71280 | -0.0417 | -0.2721 | 36 | 6 | 0 USDT, 0.00000 BTC | 46.8% | 10.4% | operou até o fim |
-| Queda (extremo) (2017-12-17 → 2018-12-16) | 0.10% | parar | 19120 → 3229 | -1.3038 | +0.1728 | 2 | 0 | 0.00050 BTC, 3 USDT | 4.4% | 78.5% | PAUSADO_SL em 2017-12-20 |
-| Queda (extremo) (2017-12-17 → 2018-12-16) | 0.10% | reiniciar | 19120 → 3229 | -1.4251 | +0.0515 | 7 | 1 | 0.00061 BTC, 4 USDT | 0.0% | 81.9% | PAUSADO_SL (sem saldo para reiniciar) em 2017-12-22 |
-| Queda (extremo) (2017-12-17 → 2018-12-16) | 0.00% | parar | 19120 → 3229 | -1.3032 | +0.1734 | 2 | 0 | 0.00000 BTC, 0 USDT | 4.4% | 78.5% | PAUSADO_SL em 2017-12-20 |
-| Queda (extremo) (2017-12-17 → 2018-12-16) | 0.00% | reiniciar | 19120 → 3229 | -1.4242 | +0.0524 | 7 | 1 | 0.00000 BTC, 0 USDT | 0.0% | 81.9% | PAUSADO_SL (sem saldo para reiniciar) em 2017-12-22 |
-| Queda (bear 2022) (2021-11-01 → 2022-12-31) | 0.10% | parar | 61300 → 16542 | -0.6861 | +0.1256 | 5 | 0 | 30 USDT, 0.00081 BTC | 5.7% | 69.9% | PAUSADO_SL em 2021-12-04 |
-| Queda (bear 2022) (2021-11-01 → 2022-12-31) | 0.10% | reiniciar | 61300 → 16542 | -0.7486 | +0.0631 | 9 | 2 | 37 USDT, 0.00100 BTC | 5.7% | 72.7% | PAUSADO_SL (sem saldo para reiniciar) em 2022-01-05 |
-| Queda (bear 2022) (2021-11-01 → 2022-12-31) | 0.00% | parar | 61300 → 16542 | -0.6848 | +0.1268 | 5 | 0 | 0 USDT, 0.00000 BTC | 5.7% | 69.9% | PAUSADO_SL em 2021-12-04 |
-| Queda (bear 2022) (2021-11-01 → 2022-12-31) | 0.00% | reiniciar | 61300 → 16542 | -0.7471 | +0.0646 | 9 | 2 | 0 USDT, 0.00000 BTC | 5.7% | 72.6% | PAUSADO_SL (sem saldo para reiniciar) em 2022-01-05 |
-| Lateral (2025-01-15 → 2026-01-14) | 0.10% | parar | 96561 → 96952 | +0.0570 | +0.0558 | 6 | 0 | 61 USDT, 0.00092 BTC | 4.4% | 31.0% | PAUSADO_SL em 2025-02-28 |
-| Lateral (2025-01-15 → 2026-01-14) | 0.10% | reiniciar | 96561 → 96952 | +0.0711 | +0.0699 | 26 | 3 | 126 USDT, 0.00157 BTC | 4.4% | 29.2% | PAUSADO_SL (sem saldo para reiniciar) em 2025-11-14 |
-| Lateral (2025-01-15 → 2026-01-14) | 0.00% | parar | 96561 → 96952 | +0.0585 | +0.0573 | 6 | 0 | 0 USDT, 0.00000 BTC | 4.4% | 31.0% | PAUSADO_SL em 2025-02-28 |
-| Lateral (2025-01-15 → 2026-01-14) | 0.00% | reiniciar | 96561 → 96952 | +0.0739 | +0.0727 | 26 | 3 | 0 USDT, 0.00000 BTC | 4.4% | 29.2% | PAUSADO_SL (sem saldo para reiniciar) em 2025-11-14 |
+| Alta forte (extremo) (2020-04-01 → 2021-03-31) | 0.10% | parar | 6412 → 58741 | +0.2684 | +0.0011 | 1 | 0 | 0.00040 BTC, 1 USDT | 0.9% | 28.7% | PAUSADO_SL em 2020-04-01 |
+| Alta forte (extremo) (2020-04-01 → 2021-03-31) | 0.10% | reiniciar | 6412 → 58741 | +0.2708 | +0.0035 | 5 | 4 | 0.00047 BTC, 1 USDT | 0.5% | 28.8% | PAUSADO_SL (sem saldo para reiniciar) em 2020-04-02 |
+| Alta forte (extremo) (2020-04-01 → 2021-03-31) | 0.00% | parar | 6412 → 58741 | +0.2689 | +0.0016 | 1 | 0 | 0.00000 BTC, 0 USDT | 0.9% | 28.7% | PAUSADO_SL em 2020-04-01 |
+| Alta forte (extremo) (2020-04-01 → 2021-03-31) | 0.00% | reiniciar | 6412 → 58741 | +0.2715 | +0.0042 | 5 | 4 | 0.00000 BTC, 0 USDT | 0.5% | 28.8% | PAUSADO_SL (sem saldo para reiniciar) em 2020-04-02 |
+| Alta moderada (2023-01-01 → 2024-03-31) | 0.10% | parar | 16542 → 71280 | -0.2283 | -0.4587 | 1 | 0 | 7 USDT, 0.00010 BTC | 77.2% | 0.3% | ENCERRADO_SG em 2023-01-09 |
+| Alta moderada (2023-01-01 → 2024-03-31) | 0.10% | reiniciar | 16542 → 71280 | +0.1312 | -0.0992 | 9 | 5 | 41 USDT, 0.00242 BTC | 16.9% | 21.7% | PAUSADO_SL (sem saldo para reiniciar) em 2023-01-14 |
+| Alta moderada (2023-01-01 → 2024-03-31) | 0.00% | parar | 16542 → 71280 | -0.2280 | -0.4584 | 1 | 0 | 0 USDT, 0.00000 BTC | 77.1% | 0.3% | ENCERRADO_SG em 2023-01-09 |
+| Alta moderada (2023-01-01 → 2024-03-31) | 0.00% | reiniciar | 16542 → 71280 | +0.1358 | -0.0946 | 9 | 5 | 0 USDT, 0.00000 BTC | 16.2% | 21.7% | PAUSADO_SL (sem saldo para reiniciar) em 2023-01-14 |
+| Queda (extremo) (2017-12-17 → 2018-12-16) | 0.10% | parar | 19120 → 3229 | -1.4281 | +0.0485 | 17 | 0 | 0.00201 BTC, 32 USDT | 2.5% | 82.6% | PAUSADO_SL em 2017-12-18 |
+| Queda (extremo) (2017-12-17 → 2018-12-16) | 0.10% | reiniciar | 19120 → 3229 | -1.4569 | +0.0197 | 17 | 1 | 0.00201 BTC, 32 USDT | 2.5% | 83.4% | PAUSADO_SL (sem saldo para reiniciar) em 2017-12-18 |
+| Queda (extremo) (2017-12-17 → 2018-12-16) | 0.00% | parar | 19120 → 3229 | -1.4242 | +0.0524 | 17 | 0 | 0.00000 BTC, 0 USDT | 2.4% | 82.6% | PAUSADO_SL em 2017-12-18 |
+| Queda (extremo) (2017-12-17 → 2018-12-16) | 0.00% | reiniciar | 19120 → 3229 | -1.4532 | +0.0234 | 17 | 1 | 0.00000 BTC, 0 USDT | 2.4% | 83.4% | PAUSADO_SL (sem saldo para reiniciar) em 2017-12-18 |
+| Queda (bear 2022) (2021-11-01 → 2022-12-31) | 0.10% | parar | 61300 → 16542 | +0.8376 | +1.6492 | 6 | 0 | 0.00060 BTC, 55 USDT | 30.8% | 1.6% | ENCERRADO_SG em 2021-11-02 |
+| Queda (bear 2022) (2021-11-01 → 2022-12-31) | 0.10% | reiniciar | 61300 → 16542 | -0.8183 | -0.0066 | 9 | 1 | 0.00148 BTC, 74 USDT | 3.5% | 77.2% | PAUSADO_SL (sem saldo para reiniciar) em 2021-11-03 |
+| Queda (bear 2022) (2021-11-01 → 2022-12-31) | 0.00% | parar | 61300 → 16542 | +0.8399 | +1.6516 | 6 | 0 | 0.00000 BTC, 0 USDT | 30.8% | 1.6% | ENCERRADO_SG em 2021-11-02 |
+| Queda (bear 2022) (2021-11-01 → 2022-12-31) | 0.00% | reiniciar | 61300 → 16542 | -0.8156 | -0.0039 | 9 | 1 | 0.00000 BTC, 0 USDT | 3.3% | 77.2% | PAUSADO_SL (sem saldo para reiniciar) em 2021-11-03 |
+| Lateral (2025-01-15 → 2026-01-14) | 0.10% | parar | 96561 → 96952 | +0.0053 | +0.0041 | 1 | 0 | 39 USDT, 0.00010 BTC | 40.6% | 0.2% | ENCERRADO_SG em 2025-01-15 |
+| Lateral (2025-01-15 → 2026-01-14) | 0.10% | reiniciar | 96561 → 96952 | -0.0241 | -0.0253 | 10 | 2 | 157 USDT, 0.00182 BTC | 6.1% | 34.8% | PAUSADO_SL (sem saldo para reiniciar) em 2025-01-19 |
+| Lateral (2025-01-15 → 2026-01-14) | 0.00% | parar | 96561 → 96952 | +0.0058 | +0.0046 | 1 | 0 | 0 USDT, 0.00000 BTC | 40.6% | 0.2% | ENCERRADO_SG em 2025-01-15 |
+| Lateral (2025-01-15 → 2026-01-14) | 0.00% | reiniciar | 96561 → 96952 | -0.0207 | -0.0219 | 10 | 2 | 0 USDT, 0.00000 BTC | 5.8% | 34.8% | PAUSADO_SL (sem saldo para reiniciar) em 2025-01-19 |

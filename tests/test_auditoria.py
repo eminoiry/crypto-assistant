@@ -893,3 +893,65 @@ def test_escolha_antiga_do_haiku_vira_sem_ia(tmp_path):
     database.iniciar(con)
     cen.gravar_ajuste(con, "ia_provedor", "anthropic")
     assert cen.provedor_escolhido(con) == "nenhum"
+
+
+def test_erro_no_meio_do_inicio_nao_responde_falhou(real, monkeypatch):      # CRYP-23
+    from backend.strategies import grid_base
+    con, api, ex, robo = real
+    robo.parar_tudo()
+    monkeypatch.setattr(grid_base.GridBase, "_enviar_iniciais", lambda s: 1 / 0)
+    r = cmd(robo, "iniciar", {"estrategia": "conservador", "espaco": "0.01", "qtd": "0.3", "usdt_reservado": "20000"})
+    assert (r, robo.grid.estado) == ("ok", "OPERANDO")
+    assert "está salva" in avisos(con, "erro_interno")[-1]
+
+
+def test_orfa_cancelada_na_limpeza_nao_fica_aberta_no_historico(real, monkeypatch):      # CRYP-25
+    con, api, ex, robo = real
+    venda = api.abertas("SELL")[0]
+    original = Real.__call__
+
+    def sem_resposta(self, metodo, caminho, *a, **k):
+        if metodo == "DELETE" and k.get("origClientOrderId") == venda:
+            raise binance.Incerto("x")
+        return original(self, metodo, caminho, *a, **k)
+
+    monkeypatch.setattr(Real, "__call__", sem_resposta)
+    cmd(robo, "parar_tudo")
+    monkeypatch.setattr(Real, "__call__", original)
+    api.executar(venda, qtd="0.09")
+    for _ in range(3):
+        rodar(robo)
+    assert con.execute("SELECT status FROM orders WHERE id_externo=?", (venda,)).fetchone()[0] == "CANCELADA"
+
+
+def test_ordem_recuperada_tem_o_rotulo_certo_no_historico(real):      # CRYP-25
+    from backend.exchange.base import Ordem
+    con, api, ex, robo = real
+    robo.parar_tudo()
+    robo.corretora.recuperadas += [Ordem("r-mercado", "BTCUSDT", "SELL", D(50000), D("0.1"), degrau=0),
+                                   Ordem("r-limite", "BTCUSDT", "SELL", D(51000), D("0.1"))]
+    robo.grid.processar([])
+    degraus = dict(con.execute("SELECT id_externo, degrau FROM orders WHERE id_externo LIKE 'r-%'").fetchall())
+    assert degraus == {"r-mercado": None, "r-limite": 0}      # sem degrau = "mercado" na tela
+
+
+def test_ordem_com_negocios_antes_e_depois_do_banco_nao_bloqueia_para_sempre(real, monkeypatch):      # CRYP-24
+    con, api, ex, robo = real
+    robo.parar_tudo()
+    api("POST", "/api/v3/order", newClientOrderId="ca-1-9", side="SELL", type="LIMIT_MAKER", quantity="0.1", price="50500")
+    api.executar("ca-1-9", qtd="0.04")                              # antes deste banco
+    robo.corretora._ultimo_trade = api.trades[-1]["id"]
+    original, feito = Real.__call__, []
+
+    def executa_ao_cancelar(self, metodo, caminho, *a, **k):
+        if metodo == "DELETE" and k.get("origClientOrderId") == "ca-1-9" and not feito:
+            feito.append(1)
+            self.executar("ca-1-9", qtd="0.03")                     # depois: esta parte é deste banco
+        return original(self, metodo, caminho, *a, **k)
+
+    monkeypatch.setattr(Real, "__call__", executa_ao_cancelar)
+    for _ in range(9):
+        rodar(robo)
+    assert not robo.corretora.sem_desfecho("BTCUSDT")
+    assert robo.corretora.ordem("ca-1-9").executada == D("0.03")    # só o que é deste banco, sem contar em dobro
+    assert sum("de antes deste banco" in m for m in avisos(con, "corretora_divergente")) == 1

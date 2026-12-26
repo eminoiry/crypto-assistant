@@ -64,7 +64,7 @@ export function Carteira({ e, avancado }) {
     <div className="pagina-estreita">
       <section className="cartao" aria-labelledby="h-cart">
         <header><h2 id="h-cart">Sua carteira</h2><span className="rotulo">{e.config.modo === 'testnet' ? 'Testnet' : 'Simulação'}</span></header>
-        <table className="tabela">
+        <table className="tabela" aria-labelledby="h-cart">
           <thead><tr><th scope="col">Moeda</th><th scope="col">Livre</th><th scope="col">Em ordens</th></tr></thead>
           <tbody>{moedas.map((m) => (
             <tr key={m.moeda}><th scope="row">{m.moeda}</th><td>{numero(m.livre, m.moeda === 'BTC' ? 6 : 2)}</td><td>{numero(m.em_ordens, m.moeda === 'BTC' ? 6 : 2)}</td></tr>
@@ -114,6 +114,22 @@ export function Avisos({ avisos, aoLer, aoLerTodos }) {
   )
 }
 
+// Ordem de compra fora da grade, esperando no mercado (no Início e na Grade). Os valores vêm prontos do backend.
+export function Recompra({ g, aoCancelar }) {
+  const r = g?.recompra_limite
+  if (!r) return null
+  return (
+    <section className="aviso-faixa recompra" aria-labelledby="h-rec">
+      <div>
+        <h2 id="h-rec">Recompra esperando no mercado</h2>
+        <p className="grande-medio">{numero(r.valor, 2)}<span className="un"> USDT</span></p>
+        <p>Compra {numero(r.quantidade, 6)} BTC quando o preço chegar a {numero(r.preco, 2)}.</p>
+      </div>
+      <button className="btn" onClick={aoCancelar}>Cancelar recompra</button>
+    </section>
+  )
+}
+
 export function Grade({ e, aoCancelarRecompra }) {
   const g = e.grade
   if (!g) return <div className="pagina-estreita"><section className="cartao"><h2>Grade</h2><p className="vazio">Sem operação em andamento. A grade aparece quando você iniciar uma.</p></section></div>
@@ -130,17 +146,13 @@ export function Grade({ e, aoCancelarRecompra }) {
       </section>
       <section className="cartao" aria-labelledby="h-ord">
         <h2 id="h-ord">Ordens da grade</h2>
-        {g.niveis.length === 0 ? <p className="vazio">Sem ordens abertas agora.</p> : <table className="tabela">
+        {g.niveis.length === 0 ? <p className="vazio">Sem ordens abertas agora.</p> : <table className="tabela" aria-labelledby="h-ord">
           <thead><tr><th scope="col">Lado</th><th scope="col">Preço</th><th scope="col">Quantidade</th><th scope="col">Situação</th></tr></thead>
           <tbody>{g.niveis.map((n) => (
             <tr key={n.degrau}><th scope="row">{n.lado === 'BUY' ? 'Compra' : 'Venda'}</th><td>{numero(n.preco, 2)}</td><td>{numero(n.quantidade, 6)}</td><td>{n.pendente ? 'Pendente' : 'Aberta'}</td></tr>
           ))}</tbody>
         </table>}
-        {g.recompra_limite && (
-          <div className="aviso-faixa">Há uma ordem de recompra esperando no mercado.
-            <div className="linha-btn" style={{ marginTop: '0.6rem' }}><button className="btn" onClick={aoCancelarRecompra}>Cancelar recompra</button></div>
-          </div>
-        )}
+        <Recompra g={g} aoCancelar={aoCancelarRecompra} />
       </section>
     </div>
   )
@@ -401,7 +413,7 @@ export function ProximasOrdens({ g }) {
     <section className="cartao" aria-labelledby="h-prox">
       <h2 id="h-prox" className="rotulo-h">Próximas ordens</h2>
       {g.proxima_venda || g.proxima_compra ? (
-        <table className="tabela">
+        <table className="tabela" aria-labelledby="h-prox">
           <thead><tr><th scope="col">Ordem</th><th scope="col">Preço</th><th scope="col">Distância</th><th scope="col">Quantidade</th></tr></thead>
           <tbody>{linha(g.proxima_venda, 'Venda')}{linha(g.proxima_compra, 'Compra')}</tbody>
         </table>
@@ -498,7 +510,7 @@ export function Historico({ lado, aoMudarLado }) {
         {linhas && linhas.length === 0 && <p className="vazio">Nenhuma ordem executada ainda. As execuções aparecem aqui assim que o preço tocar uma ordem da grade.</p>}
         {linhas && linhas.length > 0 && (
           <div className="rolagem">
-            <table className="tabela execucoes">
+            <table className="tabela execucoes" aria-label="Ordens executadas">
               <thead><tr><th scope="col">Hora</th><th scope="col">Lado</th><th scope="col">Origem</th><th scope="col">Preço</th><th scope="col">Quantidade</th><th scope="col">Valor (USDT)</th><th scope="col">Taxa</th></tr></thead>
               <tbody>{linhas.map((l, i) => (
                 <tr key={`${l.tempo_ms}-${i}`}><td className="e-hora">{dataHora(l.tempo_ms)}</td><th scope="row">{l.lado === 'BUY' ? 'Compra' : 'Venda'}</th><td className="e-origem">{l.tipo === 'mercado' ? 'A mercado' : 'Grade'}</td>

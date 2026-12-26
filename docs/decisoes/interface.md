@@ -91,3 +91,12 @@
 - **Onde:** frontend/src/Config.jsx; styles.css `.so-estreito`
 - **Não fazer:** Não pôr a chave na barra de abas.
 - **Origem:** 2026-12-22, depois da Fase 11.1
+
+## D-043 — Recompra pendente no topo do Início · vigente
+
+- **Decisão:** enquanto há recompra limite esperando, uma faixa no topo do Início (nos modos Básico e Avançado) e na Grade mostra o valor da ordem, a quantidade, o preço e o botão "Cancelar recompra".
+- **O convencional seria:** deixar só na página Grade, como era.
+- **Por quê:** motivo não dito (escolha da opção A entre três protótipos, pedindo "exiba qual o valor dessa ordem dentro do campo").
+- **Onde:** frontend/src/Paginas.jsx `Recompra`; backend/api/leitura.py `_recompra`
+- **Não fazer:** calcular o valor na tela.
+- **Origem:** 2026-12-26, CRYP-37

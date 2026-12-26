@@ -5,6 +5,7 @@ import time
 import traceback
 from decimal import Decimal
 
+from backend.strategies.grid_base import OPERANDO
 from backend.exchange.base import ErroOrdem
 
 EXIGEM_OPERACAO = {"decidir", "vender_mesmo_assim", "aprovar_sg", "recusar_sg", "parar_tudo", "cancelar_recompra"}
@@ -52,6 +53,7 @@ def consumir(alvo, preco: Decimal | None = None) -> int:
 
 def _aplicar_robo(robo, c, preco) -> str:
     t, dados = c["tipo"], json.loads(c["dados"] or "{}")
+    antes = robo.grid.operacao_id if robo.grid else None
     try:
         if t == "iniciar":
             return robo.iniciar(dados)
@@ -74,6 +76,10 @@ def _aplicar_robo(robo, c, preco) -> str:
     except Exception as e:   # noqa: BLE001 - bug nosso: volta ao estado salvo, marca como feito e avisa
         traceback.print_exception(e)
         robo.recarregar()
+        g = robo.grid
+        if t in ("iniciar", "decidir") and g and g.estado == OPERANDO and g.operacao_id != antes:     # o início ficou salvo
+            robo.evento("critico", "erro_interno", f"Erro interno durante o início ({type(e).__name__}), mas a operação começou e está salva. Confira as ordens.")
+            return "ok"
         robo.evento("critico", "erro_interno", f"Erro interno ao aplicar '{t}' ({type(e).__name__}). Confira o resultado.")
         return f"falhou: {type(e).__name__}"
 

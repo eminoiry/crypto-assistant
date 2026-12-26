@@ -210,6 +210,8 @@ code { background: var(--campo); border-radius: 6px; padding: 0.05rem 0.35rem; f
 }
 .vazio { color: var(--suave); text-align: center; padding: 1rem 0; }
 .aviso-faixa { background: color-mix(in srgb, var(--aviso) 16%, var(--card)); border-radius: 14px; padding: 0.75rem 1rem; font-size: 0.9375rem; }
+.recompra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; }
+.recompra h2 { font-size: 0.9375rem; font-weight: 600; }
 .aviso-faixa.mau { background: color-mix(in srgb, var(--perda) 14%, var(--card)); }
 .chave-valor { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; }
 .chave-valor dd { text-align: right; font-weight: 600; margin: 0; }

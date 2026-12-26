@@ -12,6 +12,7 @@ import time
 
 import httpx
 
+from backend.analysis.cenario import FUSO
 from backend.engine import comandos
 from backend.notifications import central
 
@@ -77,7 +78,7 @@ class Telegram:
         for e in con.execute("SELECT * FROM events WHERE telegram_estado='pendente' ORDER BY id LIMIT 10").fetchall():
             texto = central.formatar(e)
             if agora_ms - e["tempo_ms"] > ATRASO_MS:      # saiu atrasado: mostra a hora em que aconteceu
-                texto = f"[{datetime.datetime.fromtimestamp(e['tempo_ms'] / 1000):%H:%M}] " + texto
+                texto = f"[{datetime.datetime.fromtimestamp(e['tempo_ms'] / 1000, FUSO):%H:%M}] " + texto
             corpo = {"chat_id": self.chat_id, "text": texto}
             if e["tipo"] in central.COM_BOTAO_PAUSAR:
                 corpo["reply_markup"] = {"inline_keyboard": [[{"text": "⏸ Pausar robô", "callback_data": "pausar"}]]}

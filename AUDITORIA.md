@@ -6,7 +6,7 @@ Feita com o Opus e a skill de auditoria do ponytail, só lendo e testando (nada 
 
 ## Situação depois das correções (22/12/2026)
 
-**Os 22 itens foram corrigidos** (a reauditoria achou 2, 3, 9 e 14 ainda abertos em parte; ver abaixo). 343 testes passando (testes novos em `tests/test_auditoria.py`, incluindo varreduras que interrompem o robô nos pontos de gravação da grade e em cada chamada à Binance falsa, antes e depois do efeito).
+**Os 22 itens foram corrigidos** (a reauditoria achou 2, 3, 9 e 14 ainda abertos em parte; ver abaixo). 356 testes passando em 26/12 (testes novos em `tests/test_auditoria.py`, incluindo varreduras que interrompem o robô nos pontos de gravação da grade e em cada chamada à Binance falsa, antes e depois do efeito).
 
 - Item 3: por decisão do usuário, pedir mais do que o robô tem vira **aporte** (sai da conta, conta como capital, a tela avisa antes). "Vender" não mexe na moeda que sobrou de operações anteriores.
 - Itens 1 e 2: qualquer interrupção volta ao último estado salvo; ordem a mercado é anotada antes de enviar; "Vender" nunca é repetido sozinho.
@@ -64,13 +64,9 @@ Veredito final da reauditoria (Opus, 22/12/2026): **aprovado**.
 
 ### Abertos
 
-| Achado | Prazo |
-|---|---|
-| Erro interno no meio do início responde "falhou", mas a operação fica salva e continua: a mensagem confunde. | Só mensagem |
-| Ordem antiga com negócios antes e depois do banco atual, executada na hora do cancelamento, pode continuar bloqueando. Nada é movido. | Janela mínima |
-| Ordem parcial cancelada na limpeza de órfãs pode ficar "ABERTA" no histórico; venda a mercado recuperada aparece como "grade". | Só visual |
+Nenhum dos três que ficaram em 22/12: corrigidos em 26/12 (CRYP-23, CRYP-24 e CRYP-25; o padrão do Telegram e o banco do relatório ganharam teste, CRYP-26). Testes em `tests/test_auditoria.py` e `tests/test_pendencias.py`. Pendências novas vão para o Jira.
 
-Funcionamento: [motor](docs/arquitetura/motor.md#stop-loss-e-stop-gain). Testes: fim de `tests/test_auditoria.py` (o padrão do Telegram e o banco do relatório não têm teste próprio).
+Funcionamento: [motor](docs/arquitetura/motor.md#stop-loss-e-stop-gain).
 
 ### Testes finais (22/12/2026, depois de D-035 e D-036)
 

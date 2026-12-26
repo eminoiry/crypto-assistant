@@ -1,5 +1,5 @@
 """API interna (FastAPI), fina de propósito: LÊ avisos e INSERE comandos. Quem altera o robô é só o motor.
-Escuta só em 127.0.0.1 (uvicorn --host 127.0.0.1). Autenticação entra na Fase 12."""
+Escuta só em 127.0.0.1; na rede de casa só com APP_SENHA (D-040)."""
 import base64
 import json
 import os

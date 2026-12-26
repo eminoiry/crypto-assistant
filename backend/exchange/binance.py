@@ -319,8 +319,10 @@ class BinanceExchange(Exchange):
                 continue                          # confirma no próximo giro
             feito = D(info.get("executedQty") or "0") if info else D(0)
             if feito and (cid not in self._ordens or self._ordens[cid].executada < feito):
-                if cid in self._ordens or not self._de_antes_deste_banco(info, feito):
+                if not self._de_antes_deste_banco(info, feito):
                     continue                      # os negócios ainda não chegaram: continua sem criar nada
+                if o := self._ordens.get(cid):    # parte antes e parte depois deste banco: nada mais vai chegar
+                    o.status = "CANCELADA"
                 self.problemas.append(f"Uma ordem antiga do robô, de antes deste banco, tinha executado {feito}. "
                                       "Ela foi encerrada; confira o saldo da conta.")
             if not info and time.time() * 1000 - int(cid[len(PREFIXO):].split("-")[0], 16) < PRAZO_INCERTO_MS:

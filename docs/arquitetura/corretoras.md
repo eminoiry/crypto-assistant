@@ -36,7 +36,7 @@ Ordem a mercado: `GridBase._mercado` → `reservar_mercado` → salva → `ordem
 - Limites por pedido: GET 10 s, ordem a mercado 5 s, resto 2,5 s.
 - Ordens `LIMIT_MAKER`; id próprio com `PREFIXO` (`ca-`).
 - Taxa lida da conta (`taxa_da_conta`, pior caso), relida a cada 1 h.
-- Partida: `rodar_robo.py` `preparar_testnet` → `ler_regras`, `carregar`, `conectar`, `salvar`.
+- Partida: `rodar_robo.py` `preparar_testnet` → `ler_regras`, `carregar`, `conectar`, `salvar`. Sem resposta da Binance, espera (5 s dobrando até 60 s) e tenta de novo; recusa (chave errada, limite de pedidos) encerra. Enquanto espera não há tela, Telegram nem stops: só o registro.
 - Na primeira conexão, negócios antigos da conta são ignorados (`_ultimo_trade`).
 - Estado em `settings.binance_state`, salvo na mesma transação do robô.
 
@@ -63,7 +63,7 @@ Ordem a mercado: `GridBase._mercado` → `reservar_mercado` → salva → `ordem
 - A ordem a mercado sem confirmação lança `SemResposta` (a grade não a trata como recusa).
 - Cancelamento só vira `CANCELADA` quando os negócios lidos somam o `executedQty`.
 - Consultas feitas dentro do laço usam `CURTO_S`.
-- Ordem com execução cujos negócios são todos anteriores ao cursor (banco apagado ou trocado) nunca chegaria: `_de_antes_deste_banco` libera e avisa (D-036).
+- Ordem com execução cujos negócios são todos anteriores ao cursor (banco apagado ou trocado) nunca chegaria: `_de_antes_deste_banco` libera e avisa (D-036). O mesmo vale para a ordem com negócios antes e depois do cursor, quando todos já foram lidos: ela é encerrada e só a parte deste banco entra na conta.
 - Execução parcial de ordem a mercado vira problema.
 
 ## Reinício mensal da Testnet

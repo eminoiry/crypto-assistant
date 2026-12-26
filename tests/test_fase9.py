@@ -139,9 +139,10 @@ def test_gatilho_do_stop_gain(con):
     assert not cenario.propor_sg(robo, relatorio(quando=agora))        # sem repetir no mesmo dia
 
 
-def test_ciclo_gera_e_guarda(con):
+def test_ciclo_gera_e_guarda(con, monkeypatch):
+    monkeypatch.setattr(cenario, "_agora", lambda: AGORA)     # a notícia do RSS tem data fixa
     robo = Robo(con)
-    asyncio.run(cenario.ciclo(robo, None, baixar=velas, cliente_rss=Cliente(Resp(RSS))))
+    asyncio.run(cenario.ciclo(robo, None, baixar=velas, cliente_rss=Cliente(Resp(RSS)), baixar_calendario=lambda: []))
     u = cenario.ultimo(con)
     assert u["autor"] == "regras" and u["fonte"] == "Investing.com"
 

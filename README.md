@@ -38,7 +38,7 @@ Regras da interface em `DESIGN.md`.
 
 ## Condições da aprovação da Fase 4
 1. **Operação atual × total acumulado** (feito): `grid.resumo(preco)` devolve os dois. `reiniciar` (e a troca SPQVJ → Conservador) só zera a operação atual; ciclos, taxas e a comparação com "só segurar" continuam acumulando desde a primeira operação.
-2. **Backtest em vários períodos** (feito): `python scripts/backtest_periodos.py` → [RESULTADOS_BACKTEST.md](RESULTADOS_BACKTEST.md) (velas diárias, 1 ano cada: alta, queda, lateral; com e sem taxa; parar × reiniciar após SL/SG). Velas diárias escondem as oscilações do dia, então os ciclos reais seriam mais.
+2. **Backtest em vários períodos** (feito): `python scripts/backtest_periodos.py` → [RESULTADOS_BACKTEST.md](RESULTADOS_BACKTEST.md) (velas de 1 h e grade de 1%, períodos de cerca de 1 ano: alta, queda, lateral; com e sem taxa; parar × reiniciar após SL/SG). Com 1% todas as simulações param em poucos dias; veja a coluna "Terminou" antes de comparar ganhos.
 3. **Simulação de ponta a ponta com dados reais** (feita de 10 a 14/12/2026, ver [HISTORY.md](HISTORY.md)). Para repetir:
    Protocolo:
    1. Rode a partir de uma **cópia** da pasta do projeto (novo `.venv` + `pip install -r requirements.txt`), para as mudanças das próximas fases não alterarem o código durante a medição.
@@ -93,7 +93,7 @@ Para alta constante. `backend/strategies/spqvj.py`:
 - **Riscos conhecidos dessas escolhas** (medidos nos últimos 14 dias, com queda de 21%): a 1%, o SPQVJ ficou ativo ~1 dia antes de desarmar (a 5%, ~2,5 dias), e o SL de 4 degraus a 1% fica perto do ruído do mercado. Falta revisar com dados reais por vários dias.
 - Avisos: cada reposicionamento é `informativo` (aparece no app; para receber no Telegram, inclua o nível informativo); a troca para Conservador é `importante`.
 - Gravação: depois da troca, o robô é salvo como `conservador`. `backend/strategies/ESTRATEGIAS` mapeia nome → classe.
-- A estratégia é escolhida no app, ao iniciar a operação. `python scripts/backtest_spqvj.py` compara SPQVJ x Conservador nos 5 períodos (velas diárias: não captam as oscilações do dia).
+- A estratégia é escolhida no app, ao iniciar a operação. `python scripts/backtest_spqvj.py` compara SPQVJ x Conservador nos 5 períodos (velas de 1 h: não captam o que acontece dentro da hora).
 
 ## Fase 7: painel de carteira (backend)
 `backend/portfolio/painel.py` + rota `GET /carteira` (só leitura).

@@ -19,12 +19,20 @@ def preparar_testnet(cfg, con):
     if not (cfg.binance_key and cfg.binance_secret):
         sys.exit("Faltam BINANCE_API_KEY e BINANCE_API_SECRET da Testnet no .env (crie em https://testnet.binance.vision).")
     api = binance.Api(cfg.binance_key, cfg.binance_secret)
-    try:
-        regras = binance.ler_regras(api, "BTCUSDT")
-        ex = binance.BinanceExchange.carregar(con, api, regras) or binance.BinanceExchange(regras, api)
-        ex.conectar()
-    except binance.ErroOrdem as e:
-        sys.exit(f"Não consegui entrar na Testnet: {e}")
+    espera = 5
+    while True:
+        try:
+            regras = binance.ler_regras(api, "BTCUSDT")
+            # remontada a cada tentativa: conectar() altera o estado aos poucos
+            ex = binance.BinanceExchange.carregar(con, api, regras) or binance.BinanceExchange(regras, api)
+            ex.conectar()
+            break
+        except binance.Incerto as e:      # sem internet ou Binance fora: espera (chave recusada não cai aqui)
+            print(f"Sem resposta da Testnet ({e}). Tento de novo em {espera} s.", flush=True)
+            time.sleep(espera)
+            espera = min(espera * 2, 60)
+        except binance.ErroOrdem as e:
+            sys.exit(f"Não consegui entrar na Testnet: {e}")
     ex.salvar(con)
     return ex
 

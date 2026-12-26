@@ -148,11 +148,15 @@ class Robo:
             em_uso = set()
             if g:
                 em_uso = {n.ordem for n in g.niveis.values() if n.ordem} | ({g.ordem_avulsa} if g.ordem_avulsa else set())
+            abertas = {o.id for o in cor.ordens_abertas()}
             cor.aplicar(bruto, em_uso)
             if g:
                 g.processar(cor.drenar())
                 if g.pausado:
                     g.recolher()              # cancelamentos que não confirmaram antes
+                for i in abertas:             # o que a limpeza cancelou não fica "ABERTA" no histórico
+                    if cor.ordem(i).status == "CANCELADA":
+                        g._atualizar_ordem(i, "CANCELADA")
             cor.tomar_recuperadas()           # sem grade, não há onde registrar
             if cor.problemas:
                 if g:

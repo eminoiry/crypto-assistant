@@ -32,4 +32,4 @@ Depois do primeiro commit (12-22), a pedido do usuário: queda no meio do iníci
 - Em etapas com skill de design, medir no navegador real; os testes não pegam sobreposição nem quebra de linha.
 
 ## Ainda não provado
-Uso por vários dias na Testnet, leitor de tela, taxa real, reinício mensal da Testnet de verdade, dependências, modo real (não existe; Fase 12 não autorizada).
+De 23 a 26/12 o robô rodou 3 dias na Testnet (reinício e queda de internet inclusos) e as dependências foram conferidas. Falta provar: leitor de tela, taxa real, reinício mensal da Testnet de verdade, ordem executando com o robô ligado e sem internet, modo real (não existe; Fase 12 não autorizada).

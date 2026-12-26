@@ -51,7 +51,7 @@ cd frontend && npm run build         # monta a tela em frontend/dist
 
 | Pergunta | Arquivo |
 |---|---|
-| O que o usuário decidiu? Posso mudar isto? | [DECISIONS.md](DECISIONS.md) (tabela D-001 a D-039) |
+| O que o usuário decidiu? Posso mudar isto? | [DECISIONS.md](DECISIONS.md) (tabela D-001 a D-043) |
 | Decisões de dinheiro, grade, stops, pausa, aporte | [dinheiro-e-estrategias](docs/decisoes/dinheiro-e-estrategias.md) |
 | Decisões de tela, gráfico, toasts | [interface](docs/decisoes/interface.md) |
 | Decisões de Telegram, IA, notícias, calendário | [seguranca-e-avisos](docs/decisoes/seguranca-e-avisos.md) |
@@ -64,7 +64,7 @@ cd frontend && npm run build         # monta a tela em frontend/dist
 | O que houve em cada fase? Que lições ficaram? | [HISTORY.md](HISTORY.md) |
 | Que erros a auditoria achou? Quantos testes passam? | [AUDITORIA.md](AUDITORIA.md) |
 | Que skills foram usadas, onde e por quê? | [skills](docs/skills.md) |
-| Como a grade foi em alta, queda e lateral? | [RESULTADOS_BACKTEST.md](RESULTADOS_BACKTEST.md) (grade de 5% em velas diárias; o padrão hoje é 1%) |
+| Como a grade foi em alta, queda e lateral? | [RESULTADOS_BACKTEST.md](RESULTADOS_BACKTEST.md) (grade de 1% em velas de 1 h; todas param em poucos dias: ver a coluna "Terminou") |
 | Como instalar, ligar o Telegram, usar a Testnet? | [README.md](README.md) |
 | Qual era o plano original e o que falta na Fase 12? | [PLANO_PILOTO](PLANO_PILOTO_ASSISTENTE_TRADING.md) (onde divergir, vale DECISIONS.md) |
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { enviarComando, post } from './api.js'
-import { Avisos, Carteira, CarteiraResumo, Cenario, Curva, Decisao, Grade, Historico, NOME_ESTADO, ProximasOrdens, Propostas, Protecao, Resumo, ResumoCenario, Risco, SemOperacao } from './Paginas.jsx'
+import { Avisos, Carteira, CarteiraResumo, Cenario, Curva, Decisao, Grade, Recompra, Historico, NOME_ESTADO, ProximasOrdens, Propostas, Protecao, Resumo, ResumoCenario, Risco, SemOperacao } from './Paginas.jsx'
 import { dataHora, hora } from './format.js'
 import { Dialogo, Engrenagem, IcHistorico, IcAlerta, IcAvisos, IcCarteira, IcCenario, IcGrade, IcInicio, IcOk, useConsulta, useModo, useRota, useTema } from './ui.jsx'
 import Config from './Config.jsx'
@@ -24,6 +24,8 @@ export default function App() {
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(null), 4500); return () => clearTimeout(t) } }, [toast])
   // Páginas do Avançado não existem no Básico: volta ao início em vez de mostrar tela vazia.
   const caminho = !avancado && AVANCADO.some(([c]) => c === rota.caminho) ? '/inicio' : rota.caminho
+  const nomeTela = [...BASICO, ...AVANCADO].find(([c]) => c === caminho)?.[1]
+  useEffect(() => { document.title = nomeTela ? `${nomeTela} - Assistente de Trading` : 'Assistente de Trading' }, [nomeTela])
 
   useEffect(() => { if (caminho !== rota.caminho) ir(caminho) }, [caminho, rota.caminho])
 
@@ -47,6 +49,7 @@ export default function App() {
     return r
   }
   const confirmar = (c) => setDlg({ confirmar: c })
+  const cancelarRecompra = () => confirmar({ titulo: 'Cancelar a recompra?', texto: 'A ordem que espera no mercado será cancelada.', rotulo: 'Cancelar recompra', acao: () => executar('cancelar_recompra', {}, e.grade.operacao_id, null, 'Recompra cancelada.') })
 
   if (!e) return <main className="miolo"><Esqueleto erro={erro} /></main>
   const g = e.grade, op = e.carteira.operacao, ativo = e.carteira.robo.ativo
@@ -94,6 +97,7 @@ export default function App() {
 
           {caminho === '/inicio' && (
             <>
+              <Recompra g={g} aoCancelar={cancelarRecompra} />
               {g && g.estado !== 'OPERANDO' && e.decisao && <Decisao e={e} executar={executar} confirmar={confirmar} />}
               <Propostas avisos={avisos} g={g} executar={executar} />
               <div className="inicio">
@@ -122,7 +126,7 @@ export default function App() {
               await atualizarAvisos()
               return r.ok
             }} />}
-          {caminho === '/grade' && <Grade e={e} aoCancelarRecompra={() => confirmar({ titulo: 'Cancelar a recompra?', texto: 'A ordem que espera no mercado será cancelada.', rotulo: 'Cancelar recompra', acao: () => executar('cancelar_recompra', {}, g.operacao_id, null, 'Recompra cancelada.') })} />}
+          {caminho === '/grade' && <Grade e={e} aoCancelarRecompra={cancelarRecompra} />}
           {caminho === '/historico' && <Historico lado={rota.params.lado} aoMudarLado={(l) => ir('/historico', l ? { lado: l } : {})} />}
           {caminho === '/cenario' && <Cenario />}
           {caminho === '/config' && <Config config={e.config} aoMudar={atualizar} avisar={setToast} tema={tema} definirTema={definirTema} avancado={avancado} setAvancado={setAvancado} />}
@@ -144,7 +148,8 @@ export default function App() {
 
       <Iniciar testnet={testnet} aberto={dlg === 'iniciar'} aoFechar={() => setDlg(null)} estrategias={e.estrategias} aoConcluir={(m) => { setDlg(null); setToast(m); atualizar() }} />
       <Confirmar dados={dlg?.confirmar} aoFechar={() => setDlg(null)} />
-      {toast && <div className="toast" role="status">{toast}</div>}
+      {/* a região existe sempre: se nascesse junto com o texto, o leitor de tela poderia não anunciar */}
+      <div role="status" style={{ position: 'absolute' }}>{toast && <div className="toast">{toast}</div>}</div>
     </div>
   )
 }

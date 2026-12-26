@@ -1,5 +1,5 @@
-"""Backtest em vários períodos (velas diárias). Uso: python scripts/backtest_periodos.py
-Lê data/btcusdt_1d.json (criado na primeira vez, baixado da Binance) e escreve RESULTADOS_BACKTEST.md."""
+"""Backtest em vários períodos (velas de 1 h, grade de 1%). Uso: python scripts/backtest_periodos.py
+Lê data/btcusdt_1h.json (criado na primeira vez, baixado da Binance) e escreve RESULTADOS_BACKTEST.md."""
 import datetime, json, os, sys
 from decimal import Decimal as D
 
@@ -8,7 +8,7 @@ from backend.engine import backtest
 from backend.market import feed
 from backend.market.candles import Vela
 
-ARQ = "data/btcusdt_1d.json"
+ARQ = "data/btcusdt_1h.json"      # só os períodos abaixo
 PERIODOS = [  # (nome, início, fim)
     ("Alta forte (extremo)", "2020-04-01", "2021-03-31"),
     ("Alta moderada", "2023-01-01", "2024-03-31"),
@@ -28,25 +28,27 @@ def parou(r):
 
 def carregar():
     if not os.path.exists(ARQ):
-        v = feed.baixar_periodo("BTCUSDT", "1d", 1502928000000, int(datetime.datetime.now().timestamp() * 1000))
+        v = [x for _, ini, fim in PERIODOS for x in feed.baixar_periodo("BTCUSDT", "1h", ms(ini), ms(fim) + 86_399_999)]
         os.makedirs("data", exist_ok=True)
         json.dump([[x.abertura_ms, str(x.abertura), str(x.maxima), str(x.minima), str(x.fechamento)] for x in v], open(ARQ, "w"))
-    return [Vela("BTCUSDT", "1d", int(a), D(o), D(h), D(l), D(c), D(0), True) for a, o, h, l, c in json.load(open(ARQ))]
+    return [Vela("BTCUSDT", "1h", int(a), D(o), D(h), D(l), D(c), D(0), True) for a, o, h, l, c in json.load(open(ARQ))]
 
 
 def main():
     todas, linhas = carregar(), []
     for nome, ini, fim in PERIODOS:
-        velas = [v for v in todas if ms(ini) <= v.abertura_ms <= ms(fim)]
+        velas = [v for v in todas if ms(ini) <= v.abertura_ms < ms(fim) + 86_400_000]
         usdt = (D("0.3") * velas[0].abertura).quantize(D(1))
         for taxa in (D("0.001"), D("0")):
             for pol in ("parar", "reiniciar"):
-                r = backtest.rodar(velas, D("0.3"), usdt, taxa=taxa, apos_sl=pol, apos_sg=pol)
+                r = backtest.rodar(velas, D("0.3"), usdt, taxa=taxa, espaco=D("0.01"), apos_sl=pol, apos_sg=pol)
                 linhas.append((nome, ini, fim, taxa, pol, r))
-    out = ["# Resultados do backtest (velas diárias, BTC/USDT, 0,3 BTC + USDT = 0,3 × preço inicial, grade 5%)", "",
+    out = ["# Resultados do backtest (velas de 1 h, BTC/USDT, 0,3 BTC + USDT = 0,3 × preço inicial, grade 1%)", "",
            "Ganho = patrimônio final − o que teria só segurando, **em BTC**, medido até o FIM do período (se o robô parou antes, segura o que tem). Reinícios não zeram nada.",
            "'Segurar capital' = 0,3 BTC + USDT parado (numa alta enorme o USDT parado perde muito em BTC). 'Tudo em BTC' = comprar BTC com o USDT no 1º dia e segurar: a comparação mais dura.",
-           "Velas diárias escondem as oscilações do dia: os ciclos reais seriam MAIS que os mostrados aqui.", "",
+           "Velas de 1 h ainda escondem o que acontece dentro da hora (vários degraus de 1% podem caber numa vela): os ciclos reais seriam outros.",
+           "Com 1%, o Stop-Loss fica a cerca de 4% do início: em \"parar\", o teste costuma terminar cedo.",
+           "**Leia a coluna 'Terminou':** quando a grade para nos primeiros dias, o ganho do período mede sobretudo a carteira que sobrou parada, não a grade.", "",
            "| Período | Taxa | Após SL/SG | Preço ini → fim | Ganho vs segurar capital (BTC) | Ganho vs tudo em BTC | Ciclos | Reinícios | Taxas pagas | Pior queda (em BTC) | Pior queda (em USDT) | Terminou |",
            "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for nome, ini, fim, taxa, pol, r in linhas:
